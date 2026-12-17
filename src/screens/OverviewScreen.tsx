@@ -66,7 +66,7 @@ export function OverviewScreen({ onNavigate, onSelectTransaction }: OverviewScre
       list.push({
         iso,
         label: DAY_NAMES[dt.getDay()],
-        short: DAY_NAMES[dt.getDay()][0],
+        dayNum: dt.getDate(),
         sum,
         isToday: i === 0 && isCurrentMonth,
       });
@@ -245,7 +245,7 @@ export function OverviewScreen({ onNavigate, onSelectTransaction }: OverviewScre
           </View>
           <Text style={[TYPE.footnote, TABULAR, { color: theme.label2 }]}>
             {chartRange === '7d'
-              ? `${activeSpark.isToday ? 'Today' : activeSpark.label} · ${formatMoney(activeSpark.sum, currency)}`
+              ? `${activeSpark.isToday ? 'Today' : `${activeSpark.label} ${activeSpark.dayNum}`} · ${formatMoney(activeSpark.sum, currency)}`
               : `${activeMonthBar.short} · ${formatMoney(activeMonthBar.sum, currency)}`}
           </Text>
         </View>
@@ -280,18 +280,23 @@ export function OverviewScreen({ onNavigate, onSelectTransaction }: OverviewScre
                   <View style={styles.sparkDayWrap}>
                     <Text
                       style={[
-                        TYPE.caption2,
-                        { color: active ? theme.label : theme.label3, fontWeight: active ? '700' : '500' },
+                        styles.sparkDayLabel,
+                        { color: active ? theme.label : theme.label2, fontWeight: active ? '600' : '500' },
                       ]}
+                      numberOfLines={1}
                     >
-                      {d.short}
+                      {d.label}
                     </Text>
-                    <View
+                    <Text
                       style={[
-                        styles.todayDot,
-                        { backgroundColor: d.isToday ? (active ? theme.label : theme.label3) : 'transparent' },
+                        styles.sparkDateNum,
+                        TABULAR,
+                        { color: active ? theme.label : theme.label3, fontWeight: active ? '600' : '400' },
                       ]}
-                    />
+                      numberOfLines={1}
+                    >
+                      {d.dayNum}
+                    </Text>
                   </View>
                 </Pressable>
               );
@@ -327,13 +332,14 @@ export function OverviewScreen({ onNavigate, onSelectTransaction }: OverviewScre
                   <View style={styles.sparkDayWrap}>
                     <Text
                       style={[
-                        TYPE.caption2,
-                        { color: active ? theme.label : theme.label3, fontWeight: active ? '700' : '500' },
+                        styles.sparkDayLabel,
+                        { color: active ? theme.label : theme.label2, fontWeight: active ? '600' : '500' },
                       ]}
+                      numberOfLines={1}
                     >
                       {m.short}
                     </Text>
-                    <View style={[styles.todayDot, { backgroundColor: 'transparent' }]} />
+                    <Text style={[styles.sparkDateNum, { color: 'transparent' }]}>00</Text>
                   </View>
                 </Pressable>
               );
@@ -527,14 +533,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
-    height: 88,
+    height: 102,
   },
   sparkCol: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'flex-end',
     height: '100%',
-    gap: 7,
+    gap: 6,
   },
   sparkBarWrap: {
     flex: 1,
@@ -547,12 +553,15 @@ const styles = StyleSheet.create({
   },
   sparkDayWrap: {
     alignItems: 'center',
-    gap: 3,
+    gap: 1,
   },
-  todayDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
+  sparkDayLabel: {
+    fontSize: 11,
+    lineHeight: 14,
+  },
+  sparkDateNum: {
+    fontSize: 10,
+    lineHeight: 13,
   },
   catItem: {
     gap: 8,

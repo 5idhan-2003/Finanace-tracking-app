@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { ChevronRight } from 'lucide-react-native';
 import { CategoryIcon } from '../components/CategoryIcon';
-import { AddBillSheet, EditBudgetSheet } from '../components/PlanSheets';
+import { BillFormSheet, EditBudgetSheet } from '../components/PlanSheets';
 import { useFinance } from '../store/FinanceContext';
 import { RADIUS, TABULAR, TYPE, useTheme } from '../theme/tokens';
+import { RecurringBill } from '../types/finance';
 import { formatMoney } from '../utils/format';
 
 interface PlanScreenProps {
@@ -25,12 +26,14 @@ export function PlanScreen({ onToast }: PlanScreenProps) {
     updateMonthlyBudget,
     updateCategoryLimit,
     addBill,
+    updateBill,
     deleteBill,
     toggleBillPaid,
   } = useFinance();
 
   const [editTarget, setEditTarget] = useState<BudgetEditTarget | null>(null);
   const [billModalOpen, setBillModalOpen] = useState(false);
+  const [editingBill, setEditingBill] = useState<RecurringBill | null>(null);
 
   const currency = snapshot.settings.currency;
   const budget = snapshot.settings.monthlyBudget;
@@ -65,18 +68,15 @@ export function PlanScreen({ onToast }: PlanScreenProps) {
     }
   };
 
-  const confirmDeleteBill = (billId: string, name: string) => {
-    Alert.alert('Remove Bill', `Remove "${name}" from recurring bills?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: async () => {
-          await deleteBill(billId);
-          onToast('Recurring bill removed');
-        },
-      },
-    ]);
+  const openNewBill = () => {
+    setEditingBill(null);
+    setBillModalOpen(true);
+  };
+
+  const openEditBill = (bill: RecurringBill) => {
+    if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
+    setEditingBill(bill);
+    setBillModalOpen(true);
   };
 
   return (
@@ -173,7 +173,7 @@ export function PlanScreen({ onToast }: PlanScreenProps) {
       <View style={styles.section}>
         <View style={[styles.sectionHeader, { marginBottom: 6 }]}>
           <Text style={[TYPE.subhead, { color: theme.label, fontWeight: '600' }]}>Recurring Bills</Text>
-          <Pressable onPress={() => setBillModalOpen(true)} hitSlop={10}>
+          <Pressable onPress={openNewBill} hitSlop={10}>
             <Text style={[TYPE.footnote, { color: theme.label, fontWeight: '600' }]}>Add Bill</Text>
           </Pressable>
         </View>
@@ -188,21 +188,25 @@ export function PlanScreen({ onToast }: PlanScreenProps) {
             return (
               <View key={bill.id}>
                 {idx > 0 && <View style={[styles.innerDivider, { backgroundColor: theme.separator }]} />}
-                <Pressable
-                  onLongPress={() => confirmDeleteBill(bill.id, bill.name)}
-                  style={styles.billRow}
-                >
-                  <View style={styles.iconWrap}>
-                    <CategoryIcon category="Bills" color={theme.label2} size={18} />
-                  </View>
-                  <View style={styles.billMain}>
-                    <Text style={[TYPE.subhead, { color: theme.label }]} numberOfLines={1}>
-                      {bill.name}
-                    </Text>
-                    <Text style={[TYPE.footnote, TABULAR, { color: theme.label2 }]}>
-                      Due day {bill.dueDay} · {formatMoney(bill.amount, currency)}
-                    </Text>
-                  </View>
+                <View style={styles.billRow}>
+                  <Pressable
+                    onPress={() => openEditBill(bill)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit ${bill.name}`}
+                    style={({ pressed }) => [styles.billTapArea, { opacity: pressed ? 0.55 : 1 }]}
+                  >
+                    <View style={styles.iconWrap}>
+                      <CategoryIcon category="Bills" color={theme.label2} size={18} />
+                    </View>
+                    <View style={styles.billMain}>
+                      <Text style={[TYPE.subhead, { color: theme.label }]} numberOfLines={1}>
+                        {bill.name}
+                      </Text>
+                      <Text style={[TYPE.footnote, TABULAR, { color: theme.label2 }]}>
+                        Due day {bill.dueDay} · {formatMoney(bill.amount, currency)}
+                      </Text>
+                    </View>
+                  </Pressable>
                   <Pressable
                     onPress={() => handleToggleBill(bill.id)}
                     hitSlop={6}
@@ -225,7 +229,7 @@ export function PlanScreen({ onToast }: PlanScreenProps) {
                       {paid ? 'Paid ✓' : 'Mark Paid'}
                     </Text>
                   </Pressable>
-                </Pressable>
+                </View>
               </View>
             );
           })
@@ -259,12 +263,25 @@ export function PlanScreen({ onToast }: PlanScreenProps) {
         }}
       />
 
-      <AddBillSheet
+      <BillFormSheet
         visible={billModalOpen}
-        onClose={() => setBillModalOpen(false)}
+        initialBill={editingBill}
+        onClose={() => {
+          setBillModalOpen(false);
+          setEditingBill(null);
+        }}
         onSave={async (bill) => {
-          await addBill(bill);
-          onToast('Recurring bill added');
+          if (bill.id) {
+            await updateBill({ id: bill.id, name: bill.name, amount: bill.amount, dueDay: bill.dueDay });
+            onToast('Recurring bill updated');
+          } else {
+            await addBill({ name: bill.name, amount: bill.amount, dueDay: bill.dueDay });
+            onToast('Recurring bill added');
+          }
+        }}
+        onDelete={async (billId) => {
+          await deleteBill(billId);
+          onToast('Recurring bill removed');
         }}
       />
     </View>
@@ -345,6 +362,12 @@ const styles = StyleSheet.create({
   billRow: {
     minHeight: 58,
     paddingVertical: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  billTapArea: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,

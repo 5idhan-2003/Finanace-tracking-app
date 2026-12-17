@@ -1,10 +1,11 @@
-import React from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import * as Haptics from 'expo-haptics';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as Sharing from 'expo-sharing';
 import { Download, RotateCcw, Trash2 } from 'lucide-react-native';
+import { ConfirmSheet } from '../components/PlanSheets';
 import { useFinance } from '../store/FinanceContext';
 import { RADIUS, TYPE, useTheme } from '../theme/tokens';
 import { CURRENCIES, CurrencyCode, ThemeMode } from '../types/finance';
@@ -16,6 +17,7 @@ interface VaultScreenProps {
 export function VaultScreen({ onToast }: VaultScreenProps) {
   const theme = useTheme();
   const { snapshot, setCurrency, setAppLock, setThemeMode, resetDemoData, clearAllTransactions } = useFinance();
+  const [confirmKind, setConfirmKind] = useState<'reset' | 'clear' | null>(null);
 
   const handleToggleAppLock = async (next: boolean) => {
     if (Platform.OS === 'web') {
@@ -28,10 +30,7 @@ export function VaultScreen({ onToast }: VaultScreenProps) {
       const compatible = await LocalAuthentication.hasHardwareAsync();
       const enrolled = await LocalAuthentication.isEnrolledAsync();
       if (!compatible || !enrolled) {
-        Alert.alert(
-          'Biometrics Unavailable',
-          'Set up Face ID, Touch ID, or device biometrics in system settings first.'
-        );
+        onToast('Set up Face ID or Fingerprint in system settings');
         return;
       }
       const res = await LocalAuthentication.authenticateAsync({
@@ -70,7 +69,7 @@ export function VaultScreen({ onToast }: VaultScreenProps) {
         onToast(`Saved ${filename}`);
       }
     } catch {
-      Alert.alert('Export Failed', 'Could not create the export file on this device.');
+      onToast('Could not export file on this device');
     }
   };
 
@@ -92,32 +91,8 @@ export function VaultScreen({ onToast }: VaultScreenProps) {
     shareTextFile('kakei-transactions.csv', csv, 'text/csv');
   };
 
-  const confirmResetDemo = () => {
-    Alert.alert('Reset Demo Data', 'Replace current entries with fresh sample transactions?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Reset',
-        onPress: async () => {
-          await resetDemoData();
-          onToast('Demo data restored');
-        },
-      },
-    ]);
-  };
-
-  const confirmClearAll = () => {
-    Alert.alert('Start Fresh', 'Delete all transactions so you can begin with an empty ledger?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Clear All',
-        style: 'destructive',
-        onPress: async () => {
-          await clearAllTransactions();
-          onToast('Ledger cleared');
-        },
-      },
-    ]);
-  };
+  const confirmResetDemo = () => setConfirmKind('reset');
+  const confirmClearAll = () => setConfirmKind('clear');
 
   return (
     <View>
@@ -284,6 +259,28 @@ export function VaultScreen({ onToast }: VaultScreenProps) {
           <Trash2 size={17} color={theme.dangerText} strokeWidth={1.9} />
         </Pressable>
       </View>
+
+      <ConfirmSheet
+        visible={confirmKind !== null}
+        title={confirmKind === 'clear' ? 'Clear All Entries' : 'Reset Demo Data'}
+        message={
+          confirmKind === 'clear'
+            ? 'Delete all logged transactions so you can begin with a clean ledger?'
+            : 'Replace your current entries with fresh sample transactions across recent months?'
+        }
+        confirmLabel={confirmKind === 'clear' ? 'Clear All' : 'Reset Data'}
+        destructive={confirmKind === 'clear'}
+        onClose={() => setConfirmKind(null)}
+        onConfirm={async () => {
+          if (confirmKind === 'clear') {
+            await clearAllTransactions();
+            onToast('Ledger cleared');
+          } else {
+            await resetDemoData();
+            onToast('Demo data restored');
+          }
+        }}
+      />
     </View>
   );
 }

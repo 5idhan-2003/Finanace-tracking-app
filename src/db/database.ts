@@ -350,6 +350,29 @@ export async function dbInsertBill(bill: RecurringBill): Promise<void> {
   ]);
 }
 
+export async function dbUpdateBill(bill: {
+  id: string;
+  name: string;
+  amount: number;
+  dueDay: number;
+}): Promise<void> {
+  if (Platform.OS === 'web') {
+    const snap = readWebSnapshot();
+    snap.bills = snap.bills.map((b) =>
+      b.id === bill.id ? { ...b, name: bill.name, amount: bill.amount, dueDay: bill.dueDay } : b
+    );
+    writeWebSnapshot(snap);
+    return;
+  }
+  const db = await getDb();
+  await db.runAsync('UPDATE bills SET name = ?, amount = ?, due_day = ? WHERE id = ?', [
+    bill.name,
+    bill.amount,
+    bill.dueDay,
+    bill.id,
+  ]);
+}
+
 export async function dbDeleteBill(billId: string): Promise<void> {
   if (Platform.OS === 'web') {
     const snap = readWebSnapshot();

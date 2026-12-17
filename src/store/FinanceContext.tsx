@@ -8,6 +8,7 @@ import {
   dbSaveCategoryLimit,
   dbSaveSetting,
   dbSetBillPaid,
+  dbUpdateBill,
   initDatabase,
   replaceAllData,
 } from '../db/database';
@@ -42,6 +43,7 @@ interface FinanceContextValue {
   updateMonthlyBudget: (amount: number) => Promise<void>;
   updateCategoryLimit: (category: string, limit: number) => Promise<void>;
   addBill: (input: { name: string; amount: number; dueDay: number }) => Promise<void>;
+  updateBill: (input: { id: string; name: string; amount: number; dueDay: number }) => Promise<void>;
   deleteBill: (billId: string) => Promise<void>;
   toggleBillPaid: (billId: string) => Promise<{ paid: boolean; billName: string }>;
   setCurrency: (currency: CurrencyCode) => Promise<void>;
@@ -152,6 +154,25 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       bills: [...prev.bills, bill].sort((a, b) => a.dueDay - b.dueDay),
     }));
   }, []);
+
+  const updateBill = useCallback(
+    async (input: { id: string; name: string; amount: number; dueDay: number }) => {
+      const cleaned = {
+        id: input.id,
+        name: input.name.trim(),
+        amount: input.amount,
+        dueDay: Math.min(28, Math.max(1, input.dueDay)),
+      };
+      await dbUpdateBill(cleaned);
+      setSnapshot((prev) => ({
+        ...prev,
+        bills: prev.bills
+          .map((b) => (b.id === cleaned.id ? { ...b, ...cleaned } : b))
+          .sort((a, b) => a.dueDay - b.dueDay),
+      }));
+    },
+    []
+  );
 
   const deleteBill = useCallback(async (billId: string) => {
     await dbDeleteBill(billId);
@@ -264,6 +285,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     updateMonthlyBudget,
     updateCategoryLimit,
     addBill,
+    updateBill,
     deleteBill,
     toggleBillPaid,
     setCurrency,
