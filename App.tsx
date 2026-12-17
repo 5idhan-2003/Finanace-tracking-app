@@ -39,8 +39,8 @@ function MainShell() {
   const {
     ready,
     snapshot,
-    months,
     selectedMonth,
+    activeMonthKeys,
     setSelectedMonthKey,
     addTransaction,
     deleteTransaction,
@@ -131,8 +131,8 @@ function MainShell() {
         title={TAB_TITLES[activeTab]}
         scrolled={scrolled}
         showMonthPicker={activeTab !== 'vault'}
-        months={months}
         selectedMonth={selectedMonth}
+        activeMonthKeys={activeMonthKeys}
         onSelectMonth={setSelectedMonthKey}
       />
 

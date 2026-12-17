@@ -36,20 +36,25 @@ export interface MonthOption {
   daysInMonth: number;
 }
 
+export function buildMonthOption(key: string): MonthOption {
+  const [y, m] = key.split('-').map(Number);
+  const d = new Date(y || new Date().getFullYear(), (m || 1) - 1, 1);
+  const daysInMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  return {
+    key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+    shortLabel: d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
+    label: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+    daysInMonth,
+  };
+}
+
 export function getSelectableMonths(): MonthOption[] {
   const now = new Date();
   const list: MonthOption[] = [];
-  // Previous 4 months, current month, next 1 month
   for (let offset = -4; offset <= 1; offset++) {
     const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    const daysInMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-    list.push({
-      key,
-      shortLabel: d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
-      label: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
-      daysInMonth,
-    });
+    list.push(buildMonthOption(key));
   }
   return list;
 }

@@ -23,13 +23,13 @@ import {
   Transaction,
   TransactionType,
 } from '../types/finance';
-import { getCurrentMonthKey, getDaysRemainingInMonth, getSelectableMonths, MonthOption } from '../utils/format';
+import { buildMonthOption, getCurrentMonthKey, getDaysRemainingInMonth, MonthOption } from '../utils/format';
 
 interface FinanceContextValue {
   ready: boolean;
   snapshot: FinanceSnapshot;
-  months: MonthOption[];
   selectedMonth: MonthOption;
+  activeMonthKeys: Set<string>;
   setSelectedMonthKey: (key: string) => void;
   monthTransactions: Transaction[];
   addTransaction: (input: {
@@ -65,7 +65,6 @@ const EMPTY_SNAPSHOT: FinanceSnapshot = {
 export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [snapshot, setSnapshot] = useState<FinanceSnapshot>(EMPTY_SNAPSHOT);
-  const months = useMemo(() => getSelectableMonths(), []);
   const [selectedMonthKey, setSelectedMonthKey] = useState<string>(() => getCurrentMonthKey());
 
   useEffect(() => {
@@ -81,10 +80,15 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const selectedMonth = useMemo(
-    () => months.find((m) => m.key === selectedMonthKey) ?? months[months.length - 2] ?? months[0],
-    [months, selectedMonthKey]
-  );
+  const selectedMonth = useMemo(() => buildMonthOption(selectedMonthKey), [selectedMonthKey]);
+
+  const activeMonthKeys = useMemo(() => {
+    const set = new Set<string>();
+    for (const t of snapshot.transactions) {
+      if (t.date.length >= 7) set.add(t.date.slice(0, 7));
+    }
+    return set;
+  }, [snapshot.transactions]);
 
   const monthTransactions = useMemo(
     () =>
@@ -276,8 +280,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const value: FinanceContextValue = {
     ready,
     snapshot,
-    months,
     selectedMonth,
+    activeMonthKeys,
     setSelectedMonthKey,
     monthTransactions,
     addTransaction,
