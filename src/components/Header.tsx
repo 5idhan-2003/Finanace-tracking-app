@@ -19,7 +19,6 @@ interface HeaderProps {
   scrolled: boolean;
   showMonthPicker: boolean;
   selectedMonth: MonthOption;
-  activeMonthKeys: Set<string>;
   onSelectMonth: (key: string) => void;
 }
 
@@ -37,7 +36,6 @@ export function Header({
   scrolled,
   showMonthPicker,
   selectedMonth,
-  activeMonthKeys,
   onSelectMonth,
 }: HeaderProps) {
   const theme = useTheme();
@@ -175,7 +173,6 @@ export function Header({
                 const key = `${pickerYear}-${String(idx + 1).padStart(2, '0')}`;
                 const isSelected = key === selectedMonth.key;
                 const isCurrent = key === currentMonthKey;
-                const hasData = activeMonthKeys.has(key);
 
                 return (
                   <View key={key} style={styles.gridCell}>
@@ -192,6 +189,9 @@ export function Header({
                             : pressed
                               ? theme.fill2
                               : 'transparent',
+                          borderColor:
+                            isCurrent && !isSelected ? theme.separatorStrong : 'transparent',
+                          borderWidth: isCurrent && !isSelected ? 1 : 0,
                         },
                       ]}
                     >
@@ -210,18 +210,6 @@ export function Header({
                       >
                         {name}
                       </Text>
-                      <View
-                        style={[
-                          styles.dataDot,
-                          {
-                            backgroundColor: hasData
-                              ? isSelected
-                                ? theme.accentOnFill
-                                : theme.label3
-                              : 'transparent',
-                          },
-                        ]}
-                      />
                     </Pressable>
                   </View>
                 );
@@ -284,8 +272,8 @@ const styles = StyleSheet.create({
   },
   popover: {
     position: 'absolute',
+    left: SPACE[5],
     right: SPACE[5],
-    width: 284,
     borderRadius: 18,
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
@@ -315,23 +303,17 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    padding: 8,
+    padding: 10,
   },
   gridCell: {
     width: '25%',
-    padding: 3,
+    padding: 4,
   },
   monthCellBtn: {
-    minHeight: 44,
+    minHeight: 42,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
-  },
-  dataDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
   },
   todayBtn: {
     minHeight: 44,
