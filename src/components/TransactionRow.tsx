@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CurrencyCode, Transaction } from '../types/finance';
-import { SPACE, TABULAR, TYPE, useTheme } from '../theme/tokens';
+import { TABULAR, TYPE, useTheme } from '../theme/tokens';
 import { formatHumanDate, formatMoney } from '../utils/format';
 import { CategoryIcon } from './CategoryIcon';
 
@@ -12,6 +12,9 @@ interface TransactionRowProps {
   onPress: (tx: Transaction) => void;
 }
 
+/**
+ * Cardless Paper & Ink ledger row — pure canvas with crisp hairline divider.
+ */
 export function TransactionRow({ transaction, currency, showDivider, onPress }: TransactionRowProps) {
   const theme = useTheme();
   const signedAmount =
@@ -30,11 +33,11 @@ export function TransactionRow({ transaction, currency, showDivider, onPress }: 
         accessibilityLabel={`${transaction.note || transaction.category}, ${signedAmount}`}
         style={({ pressed }) => [
           styles.row,
-          { backgroundColor: pressed ? theme.fill2 : 'transparent' },
+          { opacity: pressed ? 0.55 : 1 },
         ]}
       >
-        <View style={[styles.iconBox, { backgroundColor: theme.fill2 }]}>
-          <CategoryIcon category={transaction.category} color={theme.label} size={17} />
+        <View style={styles.iconWrap}>
+          <CategoryIcon category={transaction.category} color={theme.label2} size={18} />
         </View>
         <View style={styles.main}>
           <Text style={[TYPE.subhead, { color: theme.label }]} numberOfLines={1}>
@@ -44,7 +47,7 @@ export function TransactionRow({ transaction, currency, showDivider, onPress }: 
             {transaction.category} · {formatHumanDate(transaction.date)}
           </Text>
         </View>
-        <Text style={[TYPE.subhead, TABULAR, styles.amount, { color: theme.label }]}>
+        <Text style={[TYPE.subhead, TABULAR, styles.amount, { color: theme.label }]} numberOfLines={1}>
           {signedAmount}
         </Text>
       </Pressable>
@@ -55,21 +58,17 @@ export function TransactionRow({ transaction, currency, showDivider, onPress }: 
 const styles = StyleSheet.create({
   divider: {
     height: StyleSheet.hairlineWidth,
-    marginLeft: 58,
-    marginRight: SPACE[4],
+    marginLeft: 34,
   },
   row: {
     minHeight: 56,
-    paddingHorizontal: SPACE[4],
     paddingVertical: 11,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 14,
   },
-  iconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+  iconWrap: {
+    width: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -80,5 +79,6 @@ const styles = StyleSheet.create({
   amount: {
     fontWeight: '600',
     letterSpacing: -0.2,
+    flexShrink: 0,
   },
 });

@@ -27,7 +27,7 @@ import { RADIUS, SPACE, TYPE, useTheme } from './src/theme/tokens';
 import { TabKey, Transaction } from './src/types/finance';
 
 const TAB_TITLES: Record<TabKey, string> = {
-  overview: 'Overview',
+  overview: 'Home',
   ledger: 'Ledger',
   plan: 'Plan',
   vault: 'Vault',
@@ -141,10 +141,7 @@ function MainShell() {
         onScroll={handleScroll}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: Math.max(insets.bottom, 16) + 96 },
-        ]}
+        contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
         {activeTab === 'overview' && (
@@ -225,8 +222,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scrollContent: {
-    paddingHorizontal: SPACE[4],
-    paddingTop: 6,
+    paddingHorizontal: SPACE[5],
+    paddingTop: 4,
+    paddingBottom: 28,
   },
   lockCircle: {
     width: 64,

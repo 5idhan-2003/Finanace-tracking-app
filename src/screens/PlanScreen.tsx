@@ -1,15 +1,20 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { ChevronRight } from 'lucide-react-native';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { AddBillSheet, EditBudgetSheet } from '../components/PlanSheets';
 import { useFinance } from '../store/FinanceContext';
-import { RADIUS, SPACE, TABULAR, TYPE, useTheme } from '../theme/tokens';
+import { RADIUS, TABULAR, TYPE, useTheme } from '../theme/tokens';
 import { formatMoney } from '../utils/format';
 
 interface PlanScreenProps {
   onToast: (message: string) => void;
 }
+
+type BudgetEditTarget =
+  | { kind: 'monthly'; amount: number }
+  | { kind: 'category'; name: string; amount: number };
 
 export function PlanScreen({ onToast }: PlanScreenProps) {
   const theme = useTheme();
@@ -24,8 +29,7 @@ export function PlanScreen({ onToast }: PlanScreenProps) {
     toggleBillPaid,
   } = useFinance();
 
-  const [budgetModalOpen, setBudgetModalOpen] = useState(false);
-  const [editingCat, setEditingCat] = useState<{ name: string; limit: number } | null>(null);
+  const [editTarget, setEditTarget] = useState<BudgetEditTarget | null>(null);
   const [billModalOpen, setBillModalOpen] = useState(false);
 
   const currency = snapshot.settings.currency;
@@ -78,23 +82,24 @@ export function PlanScreen({ onToast }: PlanScreenProps) {
   return (
     <View>
       {/* Monthly Spending Cap */}
-      <View style={[styles.card, { backgroundColor: theme.bgCell, borderColor: theme.separator }]}>
-        <View style={styles.cardTopRow}>
-          <Text style={[TYPE.caption1, { color: theme.label2, letterSpacing: 0.5 }]}>
-            MONTHLY SPENDING CAP
-          </Text>
+      <View style={styles.heroSection}>
+        <View style={styles.rowBetween}>
+          <Text style={[TYPE.footnote, { color: theme.label2 }]}>Monthly spending cap</Text>
           <Pressable
-            onPress={() => setBudgetModalOpen(true)}
-            hitSlop={8}
-            style={[styles.smallBtn, { backgroundColor: theme.fill2 }]}
+            onPress={() => setEditTarget({ kind: 'monthly', amount: budget })}
+            hitSlop={10}
           >
             <Text style={[TYPE.footnote, { color: theme.label, fontWeight: '600' }]}>Edit</Text>
           </Pressable>
         </View>
 
-        <Text style={[TYPE.title1, TABULAR, { color: theme.label, fontSize: 30, marginTop: 4 }]}>
+        <Text style={[TYPE.heroAmount, TABULAR, styles.capAmount, { color: theme.label, fontSize: 34 }]}>
           {formatMoney(budget, currency)}
         </Text>
+
+        <View style={[styles.track, { backgroundColor: theme.barTrack }]}>
+          <View style={[styles.trackFill, { backgroundColor: theme.barFill, width: `${pct}%` }]} />
+        </View>
 
         <View style={styles.subRow}>
           <Text style={[TYPE.footnote, TABULAR, { color: theme.label2 }]}>
@@ -104,69 +109,75 @@ export function PlanScreen({ onToast }: PlanScreenProps) {
             <Text style={[TYPE.footnote, TABULAR, { color: theme.label2 }]}>Saved {savedPct}%</Text>
           )}
         </View>
-
-        <View style={[styles.track, { backgroundColor: theme.barTrack }]}>
-          <View style={[styles.trackFill, { backgroundColor: theme.barFill, width: `${pct}%` }]} />
-        </View>
       </View>
+
+      <View style={[styles.sectionDivider, { backgroundColor: theme.separator }]} />
 
       {/* Category Limits */}
-      <View style={styles.sectionHeader}>
-        <Text style={[TYPE.footnote, styles.sectionTitle, { color: theme.label2 }]}>CATEGORY LIMITS</Text>
-        <Text style={[TYPE.caption1, { color: theme.label3, fontWeight: '400', letterSpacing: 0 }]}>
-          Tap to edit
-        </Text>
-      </View>
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <Text style={[TYPE.subhead, { color: theme.label, fontWeight: '600' }]}>Category Limits</Text>
+          <Text style={[TYPE.footnote, { color: theme.label3 }]}>Tap to edit</Text>
+        </View>
 
-      <View style={[styles.listCard, { backgroundColor: theme.bgCell, borderColor: theme.separator }]}>
         {Object.entries(snapshot.categoryLimits).map(([cat, limit], idx) => {
           const used = spentByCategory[cat] || 0;
           const over = used > limit;
           const barPct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
           return (
-            <View key={cat}>
-              {idx > 0 && <View style={[styles.innerDivider, { backgroundColor: theme.separator }]} />}
-              <Pressable
-                onPress={() => setEditingCat({ name: cat, limit })}
-                style={({ pressed }) => [
-                  styles.catItem,
-                  { backgroundColor: pressed ? theme.fill2 : 'transparent' },
-                ]}
-              >
-                <View style={styles.catTop}>
-                  <View style={styles.catLeft}>
-                    <CategoryIcon category={cat} color={theme.label} size={16} />
-                    <Text style={[TYPE.subhead, { color: theme.label }]}>{cat}</Text>
-                  </View>
-                  <View style={styles.catRight}>
-                    {over && (
-                      <View style={[styles.overBadge, { backgroundColor: theme.dangerBg }]}>
-                        <Text style={[TYPE.caption2, { color: theme.dangerText }]}>Over</Text>
-                      </View>
-                    )}
-                    <Text style={[TYPE.footnote, TABULAR, { color: theme.label2 }]}>
-                      {formatMoney(used, currency)} / {formatMoney(limit, currency)}
-                    </Text>
-                  </View>
+            <Pressable
+              key={cat}
+              onPress={() => {
+                if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
+                setEditTarget({ kind: 'category', name: cat, amount: limit });
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`Edit ${cat} limit, currently ${formatMoney(limit, currency)}`}
+              style={({ pressed }) => [
+                styles.catItem,
+                idx > 0 && { marginTop: 6 },
+                { opacity: pressed ? 0.55 : 1 },
+              ]}
+            >
+              <View style={styles.catTop}>
+                <View style={styles.catLeft}>
+                  <CategoryIcon category={cat} color={theme.label2} size={16} />
+                  <Text style={[TYPE.subhead, { color: theme.label }]} numberOfLines={1}>
+                    {cat}
+                  </Text>
+                  {over && (
+                    <Text style={[TYPE.caption2, { color: theme.dangerText }]}>Over</Text>
+                  )}
                 </View>
-                <View style={[styles.trackThin, { backgroundColor: theme.barTrack }]}>
-                  <View style={[styles.trackFill, { backgroundColor: theme.barFill, width: `${barPct}%` }]} />
+                <View style={styles.catRightGroup}>
+                  <Text style={[TYPE.footnote, TABULAR, { color: theme.label, fontWeight: '600' }]}>
+                    {formatMoney(used, currency)}
+                  </Text>
+                  <Text style={[TYPE.footnote, TABULAR, { color: theme.label3 }]}>
+                    / {formatMoney(limit, currency)}
+                  </Text>
+                  <ChevronRight size={14} color={theme.label3} strokeWidth={2} />
                 </View>
-              </Pressable>
-            </View>
+              </View>
+              <View style={[styles.trackThin, { backgroundColor: theme.barTrack }]}>
+                <View style={[styles.trackFill, { backgroundColor: theme.barFill, width: `${barPct}%` }]} />
+              </View>
+            </Pressable>
           );
         })}
       </View>
 
-      {/* Recurring Bills */}
-      <View style={styles.sectionHeader}>
-        <Text style={[TYPE.footnote, styles.sectionTitle, { color: theme.label2 }]}>RECURRING BILLS</Text>
-        <Pressable onPress={() => setBillModalOpen(true)} hitSlop={10}>
-          <Text style={[TYPE.footnote, { color: theme.label, fontWeight: '500' }]}>Add Bill</Text>
-        </Pressable>
-      </View>
+      <View style={[styles.sectionDivider, { backgroundColor: theme.separator }]} />
 
-      <View style={[styles.listCard, { backgroundColor: theme.bgCell, borderColor: theme.separator }]}>
+      {/* Recurring Bills */}
+      <View style={styles.section}>
+        <View style={[styles.sectionHeader, { marginBottom: 6 }]}>
+          <Text style={[TYPE.subhead, { color: theme.label, fontWeight: '600' }]}>Recurring Bills</Text>
+          <Pressable onPress={() => setBillModalOpen(true)} hitSlop={10}>
+            <Text style={[TYPE.footnote, { color: theme.label, fontWeight: '600' }]}>Add Bill</Text>
+          </Pressable>
+        </View>
+
         {snapshot.bills.length === 0 ? (
           <Text style={[TYPE.subhead, styles.emptyText, { color: theme.label2 }]}>
             No recurring bills added yet.
@@ -181,8 +192,8 @@ export function PlanScreen({ onToast }: PlanScreenProps) {
                   onLongPress={() => confirmDeleteBill(bill.id, bill.name)}
                   style={styles.billRow}
                 >
-                  <View style={[styles.iconBox, { backgroundColor: theme.fill2 }]}>
-                    <CategoryIcon category="Bills" color={theme.label} size={17} />
+                  <View style={styles.iconWrap}>
+                    <CategoryIcon category="Bills" color={theme.label2} size={18} />
                   </View>
                   <View style={styles.billMain}>
                     <Text style={[TYPE.subhead, { color: theme.label }]} numberOfLines={1}>
@@ -221,29 +232,30 @@ export function PlanScreen({ onToast }: PlanScreenProps) {
         )}
       </View>
 
-      {/* Modals */}
+      {/* Single Budget / Category Limit Modal (avoids Android multi-modal focus conflicts) */}
       <EditBudgetSheet
-        visible={budgetModalOpen}
-        title="Monthly Budget"
-        subtitle="Set your calm spending target for the month."
-        initialAmount={budget}
-        onClose={() => setBudgetModalOpen(false)}
+        visible={Boolean(editTarget)}
+        title={
+          editTarget?.kind === 'category'
+            ? `${editTarget.name} Limit`
+            : 'Monthly Budget'
+        }
+        subtitle={
+          editTarget?.kind === 'category'
+            ? 'Set a monthly spending ceiling for this category.'
+            : 'Set your calm spending target for the month.'
+        }
+        initialAmount={editTarget?.amount ?? budget}
+        onClose={() => setEditTarget(null)}
         onSave={async (val) => {
-          await updateMonthlyBudget(val);
-          onToast('Monthly budget updated');
-        }}
-      />
-
-      <EditBudgetSheet
-        visible={Boolean(editingCat)}
-        title={editingCat ? `${editingCat.name} Limit` : 'Category Limit'}
-        subtitle="Set a monthly ceiling for this category."
-        initialAmount={editingCat?.limit ?? 5000}
-        onClose={() => setEditingCat(null)}
-        onSave={async (val) => {
-          if (!editingCat) return;
-          await updateCategoryLimit(editingCat.name, val);
-          onToast(`${editingCat.name} limit updated`);
+          if (!editTarget) return;
+          if (editTarget.kind === 'category') {
+            await updateCategoryLimit(editTarget.name, val);
+            onToast(`${editTarget.name} limit updated`);
+          } else {
+            await updateMonthlyBudget(val);
+            onToast('Monthly budget updated');
+          }
         }}
       />
 
@@ -260,37 +272,26 @@ export function PlanScreen({ onToast }: PlanScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: RADIUS.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 18,
+  heroSection: {
+    paddingTop: 6,
+    paddingBottom: 22,
+  },
+  rowBetween: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  capAmount: {
+    marginTop: 4,
     marginBottom: 14,
   },
-  cardTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  smallBtn: {
-    minHeight: 32,
-    paddingHorizontal: 13,
-    borderRadius: RADIUS.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  subRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 6,
-    marginBottom: 12,
-  },
   track: {
-    height: 6,
+    height: 5,
     borderRadius: RADIUS.pill,
     overflow: 'hidden',
   },
   trackThin: {
-    height: 4,
+    height: 3,
     borderRadius: RADIUS.pill,
     overflow: 'hidden',
   },
@@ -298,65 +299,58 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: RADIUS.pill,
   },
+  subRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 8,
+  },
+  sectionDivider: {
+    height: StyleSheet.hairlineWidth,
+  },
+  section: {
+    paddingVertical: 22,
+  },
   sectionHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
-    paddingHorizontal: 4,
-    paddingTop: 6,
-    paddingBottom: 8,
-  },
-  sectionTitle: {
-    fontWeight: '600',
-    letterSpacing: 0.5,
-  },
-  listCard: {
-    borderRadius: RADIUS.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
     marginBottom: 16,
   },
-  innerDivider: {
-    height: StyleSheet.hairlineWidth,
-    marginHorizontal: SPACE[4],
-  },
   catItem: {
-    paddingHorizontal: SPACE[4],
-    paddingVertical: 13,
+    paddingVertical: 8,
     gap: 8,
   },
   catTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
   },
   catLeft: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  catRight: {
+  catRightGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
+    flexShrink: 0,
   },
-  overBadge: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: RADIUS.pill,
+  innerDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 34,
   },
   billRow: {
-    minHeight: 60,
-    paddingHorizontal: SPACE[4],
+    minHeight: 58,
     paddingVertical: 11,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 14,
   },
-  iconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+  iconWrap: {
+    width: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -370,10 +364,10 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   emptyText: {
-    paddingVertical: 32,
-    textAlign: 'center',
+    paddingVertical: 20,
     fontWeight: '400',
   },
 });

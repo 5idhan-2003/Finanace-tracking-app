@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -33,9 +33,14 @@ export function EditBudgetSheet({
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [raw, setRaw] = useState('');
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   useEffect(() => {
-    if (visible) setRaw(String(initialAmount || ''));
+    if (visible) {
+      setRaw(String(initialAmount || ''));
+      const t = setTimeout(() => inputRef.current?.focus(), 180);
+      return () => clearTimeout(t);
+    }
   }, [visible, initialAmount]);
 
   const valid = parseFloat(raw) > 0;
@@ -49,7 +54,14 @@ export function EditBudgetSheet({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      animationType="slide"
+      onRequestClose={onClose}
+    >
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View
@@ -58,7 +70,7 @@ export function EditBudgetSheet({
             {
               backgroundColor: theme.bgCell,
               borderTopColor: theme.separatorStrong,
-              paddingBottom: Math.max(insets.bottom, 20) + 8,
+              paddingBottom: Math.max(insets.bottom, 24) + 12,
             },
           ]}
         >
@@ -78,10 +90,10 @@ export function EditBudgetSheet({
           </View>
           <Text style={[TYPE.footnote, { color: theme.label2, marginBottom: 12 }]}>{subtitle}</Text>
           <TextInput
+            ref={inputRef}
             value={raw}
             onChangeText={setRaw}
             keyboardType="decimal-pad"
-            autoFocus
             placeholder="60000"
             placeholderTextColor={theme.placeholder}
             style={[styles.input, TABULAR, { backgroundColor: theme.fill2, color: theme.label }]}
@@ -125,7 +137,14 @@ export function AddBillSheet({ visible, onClose, onSave }: AddBillSheetProps) {
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      animationType="slide"
+      onRequestClose={onClose}
+    >
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View
@@ -134,7 +153,7 @@ export function AddBillSheet({ visible, onClose, onSave }: AddBillSheetProps) {
             {
               backgroundColor: theme.bgCell,
               borderTopColor: theme.separatorStrong,
-              paddingBottom: Math.max(insets.bottom, 20) + 8,
+              paddingBottom: Math.max(insets.bottom, 24) + 12,
             },
           ]}
         >

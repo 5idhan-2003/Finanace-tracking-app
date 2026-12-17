@@ -100,7 +100,14 @@ export function QuickAddSheet({ visible, currency, onClose, onSave }: QuickAddSh
   const amountValid = parseFloat(rawAmount) > 0;
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      animationType="slide"
+      onRequestClose={onClose}
+    >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.backdrop}
@@ -112,7 +119,7 @@ export function QuickAddSheet({ visible, currency, onClose, onSave }: QuickAddSh
             {
               backgroundColor: theme.bgCell,
               borderTopColor: theme.separatorStrong,
-              paddingBottom: Math.max(insets.bottom, 16) + 6,
+              paddingBottom: Math.max(insets.bottom, 24) + 12,
             },
           ]}
         >

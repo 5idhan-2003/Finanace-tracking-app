@@ -1,8 +1,11 @@
+import React, { createContext, useContext } from 'react';
 import { Platform, useColorScheme } from 'react-native';
+import { ThemeMode } from '../types/finance';
 
 /**
- * Monochrome Apple HIG × Notion Minimal Design Tokens.
- * All text/background pairs verified >= 4.5:1 (WCAG AA) via apple-design-skill/scripts/contrast.mjs.
+ * Kakei — Paper & Ink Editorial Monochrome Design Tokens.
+ * Pure continuous canvas (#FFFFFF light / #000000 dark) with hairline dividers.
+ * All text/background pairs verified >= 4.5:1 (WCAG AA).
  */
 export interface ThemePalette {
   isDark: boolean;
@@ -37,9 +40,9 @@ export interface ThemePalette {
 export const LIGHT_PALETTE: ThemePalette = {
   isDark: false,
   bg: '#ffffff',
-  bgGrouped: '#f5f5f4',
+  bgGrouped: '#ffffff',
   bgCell: '#ffffff',
-  bgElevated: '#ffffff',
+  bgElevated: '#f7f7f6',
   label: '#111111',
   label2: '#525257',
   label3: '#6e6e73',
@@ -47,35 +50,35 @@ export const LIGHT_PALETTE: ThemePalette = {
   separator: 'rgba(17, 17, 17, 0.10)',
   separatorStrong: 'rgba(17, 17, 17, 0.18)',
   fill: 'rgba(17, 17, 17, 0.10)',
-  fill2: 'rgba(17, 17, 17, 0.06)',
+  fill2: 'rgba(17, 17, 17, 0.055)',
   switchOff: '#d4d4d8',
   switchOn: '#111111',
   segmentSelected: '#ffffff',
-  segmentTrack: 'rgba(17, 17, 17, 0.07)',
+  segmentTrack: 'rgba(17, 17, 17, 0.065)',
   accentFill: '#111111',
   accentOnFill: '#ffffff',
   accentText: '#111111',
-  barFill: '#18181b',
+  barFill: '#111111',
   barTrack: 'rgba(17, 17, 17, 0.09)',
   dangerText: '#b42318',
   dangerBg: 'rgba(180, 35, 24, 0.09)',
-  glassBg: Platform.OS === 'ios' ? 'rgba(255, 255, 255, 0.72)' : 'rgba(255, 255, 255, 0.94)',
+  glassBg: Platform.OS === 'ios' ? 'rgba(255, 255, 255, 0.86)' : 'rgba(255, 255, 255, 0.98)',
   glassBorder: 'rgba(17, 17, 17, 0.10)',
   blurTint: 'light',
 };
 
 export const DARK_PALETTE: ThemePalette = {
   isDark: true,
-  bg: '#0a0a0a',
+  bg: '#000000',
   bgGrouped: '#000000',
-  bgCell: '#161617',
-  bgElevated: '#1f1f21',
+  bgCell: '#141415',
+  bgElevated: '#1c1c1e',
   label: '#f5f5f7',
   label2: '#a1a1a6',
   label3: '#8e8e93',
   placeholder: '#98989d',
-  separator: 'rgba(255, 255, 255, 0.11)',
-  separatorStrong: 'rgba(255, 255, 255, 0.20)',
+  separator: 'rgba(255, 255, 255, 0.12)',
+  separatorStrong: 'rgba(255, 255, 255, 0.22)',
   fill: 'rgba(255, 255, 255, 0.14)',
   fill2: 'rgba(255, 255, 255, 0.08)',
   switchOff: '#39393d',
@@ -83,13 +86,13 @@ export const DARK_PALETTE: ThemePalette = {
   segmentSelected: '#2c2c2e',
   segmentTrack: 'rgba(255, 255, 255, 0.09)',
   accentFill: '#f5f5f7',
-  accentOnFill: '#0a0a0a',
+  accentOnFill: '#000000',
   accentText: '#f5f5f7',
   barFill: '#f5f5f7',
   barTrack: 'rgba(255, 255, 255, 0.13)',
   dangerText: '#ff6961',
   dangerBg: 'rgba(255, 105, 97, 0.14)',
-  glassBg: Platform.OS === 'ios' ? 'rgba(22, 22, 24, 0.76)' : 'rgba(22, 22, 24, 0.94)',
+  glassBg: Platform.OS === 'ios' ? 'rgba(0, 0, 0, 0.84)' : 'rgba(0, 0, 0, 0.98)',
   glassBorder: 'rgba(255, 255, 255, 0.12)',
   blurTint: 'dark',
 };
@@ -106,14 +109,14 @@ export const SPACE = {
 
 export const RADIUS = {
   sm: 10,
-  md: 14,
-  lg: 20,
-  xl: 26,
+  md: 12,
+  lg: 16,
+  xl: 24,
   pill: 999,
 } as const;
 
 export const TYPE = {
-  heroAmount: { fontSize: 36, lineHeight: 40, fontWeight: '700' as const, letterSpacing: -1.1 },
+  heroAmount: { fontSize: 40, lineHeight: 44, fontWeight: '700' as const, letterSpacing: -1.3 },
   title1: { fontSize: 28, lineHeight: 33, fontWeight: '700' as const, letterSpacing: -0.7 },
   title2: { fontSize: 22, lineHeight: 28, fontWeight: '600' as const, letterSpacing: -0.4 },
   headline: { fontSize: 17, lineHeight: 22, fontWeight: '600' as const },
@@ -126,7 +129,11 @@ export const TYPE = {
 
 export const TABULAR = { fontVariant: ['tabular-nums' as const] };
 
+export const ThemePreferenceContext = createContext<ThemeMode>('system');
+
 export function useTheme(): ThemePalette {
-  const scheme = useColorScheme();
-  return scheme === 'dark' ? DARK_PALETTE : LIGHT_PALETTE;
+  const systemScheme = useColorScheme();
+  const mode = useContext(ThemePreferenceContext);
+  const isDark = mode === 'dark' || (mode === 'system' && systemScheme === 'dark');
+  return isDark ? DARK_PALETTE : LIGHT_PALETTE;
 }

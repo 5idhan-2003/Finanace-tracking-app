@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { Search } from 'lucide-react-native';
 import { TransactionRow } from '../components/TransactionRow';
 import { useFinance } from '../store/FinanceContext';
-import { RADIUS, SPACE, TABULAR, TYPE, useTheme } from '../theme/tokens';
+import { RADIUS, TABULAR, TYPE, useTheme } from '../theme/tokens';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, Transaction } from '../types/finance';
 import { formatHumanDate, formatMoney } from '../utils/format';
 
@@ -45,7 +45,7 @@ export function LedgerScreen({ onSelectTransaction }: LedgerScreenProps) {
   }, [monthTransactions, typeFilter, catFilter, query]);
 
   return (
-    <View>
+    <View style={styles.root}>
       {/* Segmented Control */}
       <View style={[styles.segmented, { backgroundColor: theme.segmentTrack }]}>
         {(['all', 'expense', 'income'] as const).map((mode) => {
@@ -104,7 +104,7 @@ export function LedgerScreen({ onSelectTransaction }: LedgerScreenProps) {
               style={[
                 styles.chip,
                 {
-                  backgroundColor: active ? theme.accentFill : theme.bgCell,
+                  backgroundColor: active ? theme.accentFill : 'transparent',
                   borderColor: active ? 'transparent' : theme.separatorStrong,
                 },
               ]}
@@ -122,40 +122,42 @@ export function LedgerScreen({ onSelectTransaction }: LedgerScreenProps) {
         })}
       </ScrollView>
 
-      {/* Date-Grouped Transactions */}
+      {/* Date-Grouped Editorial Ledger */}
       {grouped.length === 0 ? (
-        <View style={[styles.listCard, { backgroundColor: theme.bgCell, borderColor: theme.separator }]}>
-          <Text style={[TYPE.subhead, styles.emptyText, { color: theme.label2 }]}>
-            No matching entries found.
-          </Text>
-        </View>
+        <Text style={[TYPE.subhead, styles.emptyText, { color: theme.label2 }]}>
+          No matching entries found.
+        </Text>
       ) : (
-        grouped.map(([date, items]) => {
+        grouped.map(([date, items], gIdx) => {
           const dayNet = items.reduce(
             (sum, t) => sum + (t.type === 'income' ? t.amount : -t.amount),
             0
           );
           return (
-            <View key={date} style={styles.groupBlock}>
+            <View
+              key={date}
+              style={[
+                styles.groupBlock,
+                gIdx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.separator },
+              ]}
+            >
               <View style={styles.groupHeader}>
                 <Text style={[TYPE.footnote, styles.groupTitle, { color: theme.label2 }]}>
-                  {formatHumanDate(date).toUpperCase()}
+                  {formatHumanDate(date)}
                 </Text>
                 <Text style={[TYPE.footnote, TABULAR, { color: theme.label2 }]}>
                   {formatMoney(dayNet, currency, { signed: true })}
                 </Text>
               </View>
-              <View style={[styles.listCard, { backgroundColor: theme.bgCell, borderColor: theme.separator }]}>
-                {items.map((tx, idx) => (
-                  <TransactionRow
-                    key={tx.id}
-                    transaction={tx}
-                    currency={currency}
-                    showDivider={idx > 0}
-                    onPress={onSelectTransaction}
-                  />
-                ))}
-              </View>
+              {items.map((tx, idx) => (
+                <TransactionRow
+                  key={tx.id}
+                  transaction={tx}
+                  currency={currency}
+                  showDivider={idx > 0}
+                  onPress={onSelectTransaction}
+                />
+              ))}
             </View>
           );
         })
@@ -165,22 +167,25 @@ export function LedgerScreen({ onSelectTransaction }: LedgerScreenProps) {
 }
 
 const styles = StyleSheet.create({
+  root: {
+    paddingTop: 4,
+  },
   segmented: {
     flexDirection: 'row',
     padding: 3,
-    borderRadius: 11,
+    borderRadius: 10,
     gap: 3,
     marginBottom: 10,
   },
   segmentBtn: {
     flex: 1,
     minHeight: 34,
-    borderRadius: 8,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
   },
   searchBox: {
-    minHeight: 44,
+    minHeight: 42,
     borderRadius: RADIUS.md,
     paddingHorizontal: 13,
     flexDirection: 'row',
@@ -195,10 +200,10 @@ const styles = StyleSheet.create({
   },
   chipsRow: {
     gap: 7,
-    paddingBottom: 14,
+    paddingBottom: 16,
   },
   chip: {
-    minHeight: 36,
+    minHeight: 34,
     paddingHorizontal: 13,
     borderRadius: RADIUS.pill,
     borderWidth: StyleSheet.hairlineWidth,
@@ -206,27 +211,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   groupBlock: {
-    marginBottom: 6,
+    paddingTop: 16,
+    paddingBottom: 8,
   },
   groupHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 4,
-    paddingBottom: 7,
+    marginBottom: 4,
   },
   groupTitle: {
     fontWeight: '600',
-    letterSpacing: 0.5,
-  },
-  listCard: {
-    borderRadius: RADIUS.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-    marginBottom: 12,
   },
   emptyText: {
-    paddingVertical: 36,
+    paddingVertical: 40,
     textAlign: 'center',
     fontWeight: '400',
   },

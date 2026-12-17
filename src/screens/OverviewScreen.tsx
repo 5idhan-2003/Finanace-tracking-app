@@ -2,9 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { CategoryIcon } from '../components/CategoryIcon';
+import { InsightsView } from '../components/InsightsView';
 import { TransactionRow } from '../components/TransactionRow';
 import { useFinance } from '../store/FinanceContext';
-import { RADIUS, SPACE, TABULAR, TYPE, useTheme } from '../theme/tokens';
+import { RADIUS, TABULAR, TYPE, useTheme } from '../theme/tokens';
 import { TabKey, Transaction } from '../types/finance';
 import { formatMoney, getCurrentMonthKey, getDaysRemainingInMonth } from '../utils/format';
 
@@ -15,10 +16,17 @@ interface OverviewScreenProps {
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
+/**
+ * Paper & Ink Editorial Home screen:
+ * Continuous canvas, hairline section dividers, Option B summary (2-column Income/Spent + inline Safe/day).
+ */
 export function OverviewScreen({ onNavigate, onSelectTransaction }: OverviewScreenProps) {
   const theme = useTheme();
   const { snapshot, selectedMonth, monthTransactions } = useFinance();
+  const [homeMode, setHomeMode] = useState<'summary' | 'insights'>('summary');
+  const [chartRange, setChartRange] = useState<'7d' | '6m'>('7d');
   const [selectedSparkIdx, setSelectedSparkIdx] = useState(6);
+  const [selectedMonthBarIdx, setSelectedMonthBarIdx] = useState(5);
 
   const currency = snapshot.settings.currency;
   const budget = snapshot.settings.monthlyBudget;
@@ -50,7 +58,7 @@ export function OverviewScreen({ onNavigate, onSelectTransaction }: OverviewScre
     const { referenceDay } = getDaysRemainingInMonth(selectedMonth.key);
     const list = [];
     for (let i = 6; i >= 0; i--) {
-      const dt = new Date(yr, mo - 1, Math.max(1, referenceDay - i));
+      const dt = new Date(yr, mo - 1, referenceDay - i);
       const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
       const sum = snapshot.transactions
         .filter((t) => t.type === 'expense' && t.date === iso)
@@ -69,6 +77,24 @@ export function OverviewScreen({ onNavigate, onSelectTransaction }: OverviewScre
   const maxSpark = Math.max(...sparkDays.map((d) => d.sum), 1);
   const activeSpark = sparkDays[selectedSparkIdx] ?? sparkDays[6];
 
+  const sixMonths = useMemo(() => {
+    const [yr, mo] = selectedMonth.key.split('-').map(Number);
+    const list = [];
+    for (let offset = 5; offset >= 0; offset--) {
+      const d = new Date(yr, mo - 1 - offset, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const short = d.toLocaleDateString('en-US', { month: 'short' });
+      const sum = snapshot.transactions
+        .filter((t) => t.type === 'expense' && t.date.startsWith(key))
+        .reduce((acc, t) => acc + t.amount, 0);
+      list.push({ key, short, sum });
+    }
+    return list;
+  }, [selectedMonth.key, snapshot.transactions]);
+
+  const maxSixMonth = Math.max(...sixMonths.map((m) => m.sum), 1);
+  const activeMonthBar = sixMonths[selectedMonthBarIdx] ?? sixMonths[5];
+
   const topCategories = useMemo(() => {
     const totals: Record<string, number> = {};
     for (const t of monthTransactions) {
@@ -85,42 +111,56 @@ export function OverviewScreen({ onNavigate, onSelectTransaction }: OverviewScre
 
   return (
     <View>
-      {/* Hero Remaining Budget Card */}
-      <View style={[styles.card, styles.heroCard, { backgroundColor: theme.bgCell, borderColor: theme.separator }]}>
-        <View style={styles.eyebrowRow}>
-          <Text style={[TYPE.caption1, styles.eyebrowText, { color: theme.label2 }]}>
-            {remaining >= 0 ? 'REMAINING BUDGET' : 'OVER MONTHLY BUDGET'}
-          </Text>
-          <View
-            style={[
-              styles.badge,
-              { backgroundColor: pct > 100 ? theme.dangerBg : theme.fill2 },
-            ]}
-          >
-            <Text
-              style={[
-                TYPE.caption2,
-                TABULAR,
-                { color: pct > 100 ? theme.dangerText : theme.label2 },
-              ]}
+      {/* Clean Paper & Ink Mode Switcher: Summary | Insights */}
+      <View style={[styles.modeBar, { backgroundColor: theme.segmentTrack }]}>
+        {(['summary', 'insights'] as const).map((m) => {
+          const active = homeMode === m;
+          return (
+            <Pressable
+              key={m}
+              onPress={() => {
+                if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
+                setHomeMode(m);
+              }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              style={[styles.modeBtn, active && { backgroundColor: theme.segmentSelected }]}
             >
-              {pct}% used
-            </Text>
-          </View>
-        </View>
+              <Text
+                style={[
+                  TYPE.footnote,
+                  { color: active ? theme.label : theme.label2, fontWeight: active ? '600' : '500' },
+                ]}
+              >
+                {m === 'summary' ? 'Summary' : 'Insights'}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
 
-        <Text style={[TYPE.heroAmount, TABULAR, { color: theme.label }]} numberOfLines={1} adjustsFontSizeToFit>
-          {formatMoney(remaining, currency)}
-        </Text>
-
-        <View style={styles.heroSubRow}>
-          <Text style={[TYPE.footnote, TABULAR, { color: theme.label2 }]}>
-            {formatMoney(spent, currency)} of {formatMoney(budget, currency)} spent
+      {homeMode === 'insights' ? (
+        <InsightsView onSelectTransaction={onSelectTransaction} />
+      ) : (
+        <View>
+      {/* Hero Budget Section (Cardless Editorial) */}
+      <View style={styles.heroSection}>
+        <View style={styles.rowBetween}>
+          <Text style={[TYPE.footnote, { color: theme.label2 }]}>
+            {remaining >= 0 ? 'Remaining this month' : 'Over monthly budget'}
           </Text>
-          <Text style={[TYPE.footnote, TABULAR, { color: theme.label2 }]}>
+          <Text style={[TYPE.footnote, TABULAR, { color: pct > 100 ? theme.dangerText : theme.label2 }]}>
             {isCurrentMonth ? `${daysLeft} days left` : `${selectedMonth.daysInMonth} days`}
           </Text>
         </View>
+
+        <Text
+          style={[TYPE.heroAmount, TABULAR, styles.heroAmount, { color: theme.label }]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
+          {formatMoney(remaining, currency)}
+        </Text>
 
         <View style={[styles.track, { backgroundColor: theme.barTrack }]}>
           <View
@@ -131,92 +171,188 @@ export function OverviewScreen({ onNavigate, onSelectTransaction }: OverviewScre
           />
         </View>
 
-        <View style={[styles.metricStrip, { borderTopColor: theme.separator }]}>
-          <View style={styles.metricCell}>
-            <Text style={[TYPE.caption1, { color: theme.label2, fontWeight: '400', letterSpacing: 0 }]}>
-              Income
-            </Text>
-            <Text style={[TYPE.subhead, TABULAR, styles.metricVal, { color: theme.label }]} numberOfLines={1}>
-              {formatMoney(income, currency, { signed: true })}
-            </Text>
-          </View>
-          <View style={styles.metricCell}>
-            <Text style={[TYPE.caption1, { color: theme.label2, fontWeight: '400', letterSpacing: 0 }]}>
-              Spent
-            </Text>
-            <Text style={[TYPE.subhead, TABULAR, styles.metricVal, { color: theme.label }]} numberOfLines={1}>
-              {formatMoney(-spent, currency)}
-            </Text>
-          </View>
-          <View style={styles.metricCell}>
-            <Text style={[TYPE.caption1, { color: theme.label2, fontWeight: '400', letterSpacing: 0 }]}>
-              Safe / day
-            </Text>
-            <Text style={[TYPE.subhead, TABULAR, styles.metricVal, { color: theme.label }]} numberOfLines={1}>
-              {formatMoney(safePerDay, currency)}
-            </Text>
-          </View>
-        </View>
-      </View>
-
-      {/* 7-Day Monochrome Spend Rhythm */}
-      <View style={[styles.card, { backgroundColor: theme.bgCell, borderColor: theme.separator }]}>
-        <View style={styles.sparkHeader}>
-          <Text style={[TYPE.subhead, { color: theme.label, fontWeight: '600' }]}>Last 7 Days</Text>
+        <View style={styles.barCaptionRow}>
           <Text style={[TYPE.footnote, TABULAR, { color: theme.label2 }]}>
-            {activeSpark.isToday ? 'Today' : activeSpark.label} · {formatMoney(activeSpark.sum, currency)}
+            {pct}% of {formatMoney(budget, currency)}
+          </Text>
+          <Text style={[TYPE.footnote, TABULAR, { color: theme.label2 }]}>
+            {formatMoney(safePerDay, currency)} / day safe
           </Text>
         </View>
 
-        <View style={styles.sparkBars}>
-          {sparkDays.map((d, idx) => {
-            const h = d.sum === 0 ? 5 : Math.max(10, Math.round((d.sum / maxSpark) * 62));
-            const active = idx === selectedSparkIdx;
-            return (
-              <Pressable
-                key={d.iso}
-                onPress={() => {
-                  if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
-                  setSelectedSparkIdx(idx);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={`${d.label}: ${formatMoney(d.sum, currency)}`}
-                style={styles.sparkCol}
-              >
-                <View style={styles.sparkBarWrap}>
-                  <View
-                    style={[
-                      styles.sparkBar,
-                      {
-                        height: h,
-                        backgroundColor: active || d.isToday ? theme.barFill : theme.fill,
-                      },
-                    ]}
-                  />
-                </View>
-                <Text
-                  style={[
-                    TYPE.caption2,
-                    { color: active || d.isToday ? theme.label : theme.label2 },
-                  ]}
-                >
-                  {d.short}
-                </Text>
-              </Pressable>
-            );
-          })}
+        {/* Option B: Spacious 2-Column Income | Spent Split */}
+        <View style={[styles.twoColRow, { borderTopColor: theme.separator }]}>
+          <View style={styles.colCell}>
+            <Text style={[TYPE.footnote, { color: theme.label2 }]}>Income</Text>
+            <Text
+              style={[styles.colValue, TABULAR, { color: theme.label }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {formatMoney(income, currency, { signed: true })}
+            </Text>
+          </View>
+
+          <View style={[styles.verticalDivider, { backgroundColor: theme.separator }]} />
+
+          <View style={[styles.colCell, styles.colRight]}>
+            <Text style={[TYPE.footnote, { color: theme.label2 }]}>Spent</Text>
+            <Text
+              style={[styles.colValue, TABULAR, { color: theme.label }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {formatMoney(-spent, currency)}
+            </Text>
+          </View>
         </View>
       </View>
 
-      {/* Top Categories */}
-      <View style={styles.sectionHeader}>
-        <Text style={[TYPE.footnote, styles.sectionTitle, { color: theme.label2 }]}>TOP CATEGORIES</Text>
-        <Pressable onPress={() => onNavigate('plan')} hitSlop={10}>
-          <Text style={[TYPE.footnote, { color: theme.label, fontWeight: '500' }]}>Edit Limits</Text>
-        </Pressable>
+      <View style={[styles.sectionDivider, { backgroundColor: theme.separator }]} />
+
+      {/* Spending Rhythm (7D | 6M switcher) */}
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <View style={styles.chartTitleGroup}>
+            <Text style={[TYPE.subhead, { color: theme.label, fontWeight: '600' }]}>
+              {chartRange === '7d' ? 'Last 7 Days' : 'Last 6 Months'}
+            </Text>
+            <View style={[styles.miniRange, { backgroundColor: theme.segmentTrack }]}>
+              {(['7d', '6m'] as const).map((r) => {
+                const active = chartRange === r;
+                return (
+                  <Pressable
+                    key={r}
+                    onPress={() => {
+                      if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
+                      setChartRange(r);
+                    }}
+                    hitSlop={6}
+                    style={[styles.miniRangeBtn, active && { backgroundColor: theme.segmentSelected }]}
+                  >
+                    <Text
+                      style={[
+                        TYPE.caption2,
+                        { color: active ? theme.label : theme.label3, fontWeight: active ? '700' : '500' },
+                      ]}
+                    >
+                      {r.toUpperCase()}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+          <Text style={[TYPE.footnote, TABULAR, { color: theme.label2 }]}>
+            {chartRange === '7d'
+              ? `${activeSpark.isToday ? 'Today' : activeSpark.label} · ${formatMoney(activeSpark.sum, currency)}`
+              : `${activeMonthBar.short} · ${formatMoney(activeMonthBar.sum, currency)}`}
+          </Text>
+        </View>
+
+        {chartRange === '7d' ? (
+          <View style={styles.sparkBars}>
+            {sparkDays.map((d, idx) => {
+              const h = d.sum === 0 ? 4 : Math.max(10, Math.round((d.sum / maxSpark) * 64));
+              const active = idx === selectedSparkIdx;
+              return (
+                <Pressable
+                  key={d.iso}
+                  onPress={() => {
+                    if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
+                    setSelectedSparkIdx(idx);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${d.label}: ${formatMoney(d.sum, currency)}`}
+                  style={styles.sparkCol}
+                >
+                  <View style={styles.sparkBarWrap}>
+                    <View
+                      style={[
+                        styles.sparkBar,
+                        {
+                          height: h,
+                          backgroundColor: active ? theme.barFill : theme.fill,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <View style={styles.sparkDayWrap}>
+                    <Text
+                      style={[
+                        TYPE.caption2,
+                        { color: active ? theme.label : theme.label3, fontWeight: active ? '700' : '500' },
+                      ]}
+                    >
+                      {d.short}
+                    </Text>
+                    <View
+                      style={[
+                        styles.todayDot,
+                        { backgroundColor: d.isToday ? (active ? theme.label : theme.label3) : 'transparent' },
+                      ]}
+                    />
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : (
+          <View style={styles.sparkBars}>
+            {sixMonths.map((m, idx) => {
+              const h = m.sum === 0 ? 4 : Math.max(10, Math.round((m.sum / maxSixMonth) * 64));
+              const active = idx === selectedMonthBarIdx;
+              return (
+                <Pressable
+                  key={m.key}
+                  onPress={() => {
+                    if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
+                    setSelectedMonthBarIdx(idx);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${m.short}: ${formatMoney(m.sum, currency)}`}
+                  style={styles.sparkCol}
+                >
+                  <View style={styles.sparkBarWrap}>
+                    <View
+                      style={[
+                        styles.sparkBar,
+                        {
+                          height: h,
+                          backgroundColor: active ? theme.barFill : theme.fill,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <View style={styles.sparkDayWrap}>
+                    <Text
+                      style={[
+                        TYPE.caption2,
+                        { color: active ? theme.label : theme.label3, fontWeight: active ? '700' : '500' },
+                      ]}
+                    >
+                      {m.short}
+                    </Text>
+                    <View style={[styles.todayDot, { backgroundColor: 'transparent' }]} />
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
       </View>
 
-      <View style={[styles.listCard, { backgroundColor: theme.bgCell, borderColor: theme.separator }]}>
+      <View style={[styles.sectionDivider, { backgroundColor: theme.separator }]} />
+
+      {/* Top Categories */}
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <Text style={[TYPE.subhead, { color: theme.label, fontWeight: '600' }]}>Top Categories</Text>
+          <Pressable onPress={() => onNavigate('plan')} hitSlop={10}>
+            <Text style={[TYPE.footnote, { color: theme.label2, fontWeight: '500' }]}>Edit Limits</Text>
+          </Pressable>
+        </View>
+
         {topCategories.length === 0 ? (
           <Text style={[TYPE.subhead, styles.emptyText, { color: theme.label2 }]}>
             No expenses logged for this month yet.
@@ -227,21 +363,26 @@ export function OverviewScreen({ onNavigate, onSelectTransaction }: OverviewScre
             const barPct = Math.min(100, Math.round((total / limit) * 100));
             const share = spent > 0 ? Math.round((total / spent) * 100) : 0;
             return (
-              <View key={cat}>
-                {idx > 0 && <View style={[styles.innerDivider, { backgroundColor: theme.separator }]} />}
-                <View style={styles.catItem}>
-                  <View style={styles.catTop}>
-                    <View style={styles.catLeft}>
-                      <CategoryIcon category={cat} color={theme.label} size={16} />
-                      <Text style={[TYPE.subhead, { color: theme.label }]}>{cat}</Text>
-                    </View>
-                    <Text style={[TYPE.footnote, TABULAR, { color: theme.label2 }]}>
-                      <Text style={{ color: theme.label, fontWeight: '600' }}>{formatMoney(total, currency)}</Text> · {share}%
+              <View key={cat} style={[styles.catItem, idx > 0 && { marginTop: 14 }]}>
+                <View style={styles.catTop}>
+                  <View style={styles.catLeft}>
+                    <CategoryIcon category={cat} color={theme.label2} size={16} />
+                    <Text style={[TYPE.subhead, { color: theme.label }]} numberOfLines={1}>
+                      {cat}
+                    </Text>
+                    <Text style={[TYPE.footnote, TABULAR, { color: theme.label3 }]}>
+                      {share}%
                     </Text>
                   </View>
-                  <View style={[styles.trackThin, { backgroundColor: theme.barTrack }]}>
-                    <View style={[styles.trackFill, { backgroundColor: theme.barFill, width: `${barPct}%` }]} />
-                  </View>
+                  <Text
+                    style={[TYPE.subhead, TABULAR, styles.catAmount, { color: theme.label }]}
+                    numberOfLines={1}
+                  >
+                    {formatMoney(total, currency)}
+                  </Text>
+                </View>
+                <View style={[styles.trackThin, { backgroundColor: theme.barTrack }]}>
+                  <View style={[styles.trackFill, { backgroundColor: theme.barFill, width: `${barPct}%` }]} />
                 </View>
               </View>
             );
@@ -249,15 +390,17 @@ export function OverviewScreen({ onNavigate, onSelectTransaction }: OverviewScre
         )}
       </View>
 
-      {/* Recent Transactions */}
-      <View style={styles.sectionHeader}>
-        <Text style={[TYPE.footnote, styles.sectionTitle, { color: theme.label2 }]}>RECENT</Text>
-        <Pressable onPress={() => onNavigate('ledger')} hitSlop={10}>
-          <Text style={[TYPE.footnote, { color: theme.label, fontWeight: '500' }]}>See All</Text>
-        </Pressable>
-      </View>
+      <View style={[styles.sectionDivider, { backgroundColor: theme.separator }]} />
 
-      <View style={[styles.listCard, { backgroundColor: theme.bgCell, borderColor: theme.separator }]}>
+      {/* Recent Transactions */}
+      <View style={styles.section}>
+        <View style={[styles.sectionHeader, { marginBottom: 4 }]}>
+          <Text style={[TYPE.subhead, { color: theme.label, fontWeight: '600' }]}>Recent</Text>
+          <Pressable onPress={() => onNavigate('ledger')} hitSlop={10}>
+            <Text style={[TYPE.footnote, { color: theme.label2, fontWeight: '500' }]}>See All</Text>
+          </Pressable>
+        </View>
+
         {recent.length === 0 ? (
           <Text style={[TYPE.subhead, styles.emptyText, { color: theme.label2 }]}>
             Tap + below to log your first entry.
@@ -274,48 +417,63 @@ export function OverviewScreen({ onNavigate, onSelectTransaction }: OverviewScre
           ))
         )}
       </View>
+        </View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: RADIUS.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 18,
+  modeBar: {
+    flexDirection: 'row',
+    padding: 3,
+    borderRadius: 10,
+    gap: 3,
     marginBottom: 14,
   },
-  heroCard: {
-    padding: 20,
+  modeBtn: {
+    flex: 1,
+    minHeight: 34,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  eyebrowRow: {
+  chartTitleGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 6,
+    gap: 8,
   },
-  eyebrowText: {
-    letterSpacing: 0.5,
+  miniRange: {
+    flexDirection: 'row',
+    padding: 2,
+    borderRadius: 7,
+    gap: 2,
   },
-  badge: {
-    paddingHorizontal: 8,
+  miniRangeBtn: {
+    paddingHorizontal: 7,
     paddingVertical: 3,
-    borderRadius: RADIUS.pill,
+    borderRadius: 5,
   },
-  heroSubRow: {
+  heroSection: {
+    paddingTop: 6,
+    paddingBottom: 22,
+  },
+  rowBetween: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 6,
+  },
+  heroAmount: {
+    marginTop: 4,
     marginBottom: 14,
   },
   track: {
-    height: 6,
+    height: 5,
     borderRadius: RADIUS.pill,
     overflow: 'hidden',
   },
   trackThin: {
-    height: 4,
+    height: 3,
     borderRadius: RADIUS.pill,
     overflow: 'hidden',
   },
@@ -323,26 +481,47 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: RADIUS.pill,
   },
-  metricStrip: {
+  barCaptionRow: {
     flexDirection: 'row',
-    marginTop: 16,
-    paddingTop: 14,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    gap: 8,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 8,
   },
-  metricCell: {
+  twoColRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 18,
+    paddingTop: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  colCell: {
     flex: 1,
     gap: 3,
   },
-  metricVal: {
-    fontWeight: '600',
-    letterSpacing: -0.2,
+  colRight: {
+    paddingLeft: 18,
   },
-  sparkHeader: {
+  verticalDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 34,
+  },
+  colValue: {
+    fontSize: 18,
+    lineHeight: 22,
+    fontWeight: '600',
+    letterSpacing: -0.3,
+  },
+  sectionDivider: {
+    height: StyleSheet.hairlineWidth,
+  },
+  section: {
+    paddingVertical: 22,
+  },
+  sectionHeader: {
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
-    marginBottom: 14,
+    marginBottom: 16,
   },
   sparkBars: {
     flexDirection: 'row',
@@ -355,7 +534,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
     height: '100%',
-    gap: 6,
+    gap: 7,
   },
   sparkBarWrap: {
     flex: 1,
@@ -363,50 +542,39 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   sparkBar: {
-    width: 22,
-    borderRadius: 6,
+    width: 24,
+    borderRadius: 5,
   },
-  sectionHeader: {
-    flexDirection: 'row',
+  sparkDayWrap: {
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
-    paddingTop: 6,
-    paddingBottom: 8,
+    gap: 3,
   },
-  sectionTitle: {
-    fontWeight: '600',
-    letterSpacing: 0.5,
-  },
-  listCard: {
-    borderRadius: RADIUS.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-    marginBottom: 16,
-  },
-  innerDivider: {
-    height: StyleSheet.hairlineWidth,
-    marginHorizontal: SPACE[4],
+  todayDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
   },
   catItem: {
-    paddingHorizontal: SPACE[4],
-    paddingVertical: 13,
     gap: 8,
   },
   catTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
   },
   catLeft: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
+  catAmount: {
+    fontWeight: '600',
+    flexShrink: 0,
+  },
   emptyText: {
-    paddingVertical: 32,
-    paddingHorizontal: 20,
-    textAlign: 'center',
+    paddingVertical: 20,
     fontWeight: '400',
   },
 });

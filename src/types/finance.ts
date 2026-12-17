@@ -1,6 +1,7 @@
 export type CurrencyCode = 'INR' | 'USD' | 'EUR' | 'GBP';
 export type TransactionType = 'expense' | 'income';
 export type TabKey = 'overview' | 'ledger' | 'plan' | 'vault';
+export type ThemeMode = 'system' | 'light' | 'dark';
 
 export const EXPENSE_CATEGORIES = [
   'Food',
@@ -46,6 +47,7 @@ export interface AppSettings {
   currency: CurrencyCode;
   monthlyBudget: number;
   appLock: boolean;
+  themeMode: ThemeMode;
 }
 
 export interface FinanceSnapshot {

@@ -31,7 +31,14 @@ export function TransactionDetailSheet({ transaction, currency, onClose, onDelet
   };
 
   return (
-    <Modal visible={Boolean(transaction)} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={Boolean(transaction)}
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      animationType="slide"
+      onRequestClose={onClose}
+    >
       <View style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View
@@ -40,7 +47,7 @@ export function TransactionDetailSheet({ transaction, currency, onClose, onDelet
             {
               backgroundColor: theme.bgCell,
               borderTopColor: theme.separatorStrong,
-              paddingBottom: Math.max(insets.bottom, 18) + 8,
+              paddingBottom: Math.max(insets.bottom, 24) + 12,
             },
           ]}
         >

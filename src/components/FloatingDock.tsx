@@ -2,9 +2,9 @@ import React from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
-import { CalendarDays, LayoutGrid, List, Lock, Plus } from 'lucide-react-native';
+import { CalendarDays, Home, List, Lock, Plus } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { RADIUS, SPACE, useTheme } from '../theme/tokens';
+import { RADIUS, useTheme } from '../theme/tokens';
 import { TabKey } from '../types/finance';
 
 interface FloatingDockProps {
@@ -13,158 +13,144 @@ interface FloatingDockProps {
   onPressQuickAdd: () => void;
 }
 
-const TABS: { key: TabKey; label: string }[] = [
-  { key: 'overview', label: 'Overview' },
-  { key: 'ledger', label: 'Ledger' },
-  { key: 'plan', label: 'Plan' },
-  { key: 'vault', label: 'Vault' },
-];
-
 /**
- * Floating Liquid Glass pill tab bar (navigation only) + separate circular Quick-Add button.
- * Follows Apple HIG tab-bars.md › Best practices & Phone (iOS).
+ * Full-width 5-slot Paper & Ink bottom bar:
+ * Home · Ledger · [ + ] · Plan · Vault
+ * Generous breathing room, zero cramped text, hairline top separator.
  */
 export function FloatingDock({ activeTab, onSelectTab, onPressQuickAdd }: FloatingDockProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
 
-  const renderIcon = (key: TabKey, active: boolean) => {
-    const color = active ? theme.label : theme.label2;
-    const strokeWidth = active ? 2.2 : 1.75;
-    const fill = active ? color : 'none';
+  const renderTab = (key: TabKey, label: string) => {
+    const active = key === activeTab;
+    const color = active ? theme.label : theme.label3;
+    const strokeWidth = active ? 2.2 : 1.7;
+
+    let icon: React.ReactNode;
     switch (key) {
       case 'overview':
-        return <LayoutGrid size={20} color={color} strokeWidth={strokeWidth} fill={fill} />;
+        icon = <Home size={21} color={color} strokeWidth={strokeWidth} />;
+        break;
       case 'ledger':
-        return <List size={20} color={color} strokeWidth={active ? 2.4 : 1.8} />;
+        icon = <List size={21} color={color} strokeWidth={active ? 2.3 : 1.75} />;
+        break;
       case 'plan':
-        return <CalendarDays size={20} color={color} strokeWidth={strokeWidth} />;
+        icon = <CalendarDays size={21} color={color} strokeWidth={strokeWidth} />;
+        break;
       case 'vault':
-        return <Lock size={20} color={color} strokeWidth={strokeWidth} />;
+        icon = <Lock size={21} color={color} strokeWidth={strokeWidth} />;
+        break;
     }
+
+    return (
+      <Pressable
+        key={key}
+        onPress={() => {
+          if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
+          onSelectTab(key);
+        }}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: active }}
+        style={({ pressed }) => [styles.slot, { opacity: pressed ? 0.65 : 1 }]}
+      >
+        {icon}
+        <Text
+          style={[
+            styles.tabLabel,
+            { color, fontWeight: active ? '600' : '400' },
+          ]}
+          numberOfLines={1}
+        >
+          {label}
+        </Text>
+      </Pressable>
+    );
   };
 
   return (
     <View
-      pointerEvents="box-none"
-      style={[styles.dock, { bottom: Math.max(insets.bottom, 12) + 4 }]}
+      style={[
+        styles.barOuter,
+        {
+          borderTopColor: theme.separator,
+          backgroundColor: Platform.OS === 'ios' ? 'transparent' : theme.bg,
+          paddingBottom: Math.max(insets.bottom, 10),
+        },
+      ]}
     >
-      <View
-        style={[
-          styles.pillOuter,
-          {
-            borderColor: theme.glassBorder,
-            backgroundColor: Platform.OS === 'ios' ? 'transparent' : theme.glassBg,
-          },
-        ]}
-      >
-        {Platform.OS === 'ios' && (
-          <BlurView intensity={70} tint={theme.blurTint} style={StyleSheet.absoluteFill} />
-        )}
-        <View style={[styles.pillInner, { backgroundColor: Platform.OS === 'ios' ? theme.glassBg : 'transparent' }]}>
-          {TABS.map((tab) => {
-            const active = tab.key === activeTab;
-            return (
-              <Pressable
-                key={tab.key}
-                onPress={() => {
-                  if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
-                  onSelectTab(tab.key);
-                }}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-                style={[
-                  styles.tabBtn,
-                  active && { backgroundColor: theme.fill2 },
-                ]}
-              >
-                {renderIcon(tab.key, active)}
-                <Text
-                  style={[
-                    styles.tabLabel,
-                    { color: active ? theme.label : theme.label2, fontWeight: active ? '600' : '500' },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {tab.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
+      {Platform.OS === 'ios' && (
+        <BlurView intensity={75} tint={theme.blurTint} style={StyleSheet.absoluteFill} />
+      )}
+      {Platform.OS === 'ios' && (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.glassBg }]} />
+      )}
 
-      <Pressable
-        onPress={() => {
-          if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-          onPressQuickAdd();
-        }}
-        accessibilityRole="button"
-        accessibilityLabel="Add Transaction"
-        style={({ pressed }) => [
-          styles.fab,
-          {
-            backgroundColor: theme.accentFill,
-            transform: [{ scale: pressed ? 0.93 : 1 }],
-          },
-        ]}
-      >
-        <Plus size={24} color={theme.accentOnFill} strokeWidth={2.3} />
-      </Pressable>
+      <View style={styles.row}>
+        {renderTab('overview', 'Home')}
+        {renderTab('ledger', 'Ledger')}
+
+        <View style={styles.centerSlot}>
+          <Pressable
+            onPress={() => {
+              if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+              onPressQuickAdd();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Add Transaction"
+            style={({ pressed }) => [
+              styles.addBtn,
+              {
+                backgroundColor: theme.accentFill,
+                transform: [{ scale: pressed ? 0.93 : 1 }],
+              },
+            ]}
+          >
+            <Plus size={22} color={theme.accentOnFill} strokeWidth={2.3} />
+          </Pressable>
+        </View>
+
+        {renderTab('plan', 'Plan')}
+        {renderTab('vault', 'Vault')}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  dock: {
-    position: 'absolute',
-    left: SPACE[4],
-    right: SPACE[4],
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
+  barOuter: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 6,
     zIndex: 30,
   },
-  pillOuter: {
-    flex: 1,
-    borderRadius: 30,
-    overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.12,
-    shadowRadius: 24,
-    elevation: 8,
-  },
-  pillInner: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-around',
-    padding: 4,
+    justifyContent: 'space-between',
+    paddingHorizontal: 6,
   },
-  tabBtn: {
+  slot: {
     flex: 1,
     minHeight: 48,
-    minWidth: 44,
-    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
+    gap: 4,
+  },
+  centerSlot: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tabLabel: {
     fontSize: 11,
     lineHeight: 13,
-  },
-  fab: {
-    width: 56,
-    height: 56,
-    borderRadius: RADIUS.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.22,
-    shadowRadius: 18,
-    elevation: 9,
+    letterSpacing: 0.1,
   },
 });

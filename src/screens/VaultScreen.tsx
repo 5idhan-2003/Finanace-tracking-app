@@ -6,8 +6,8 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import * as Sharing from 'expo-sharing';
 import { Download, RotateCcw, Trash2 } from 'lucide-react-native';
 import { useFinance } from '../store/FinanceContext';
-import { RADIUS, SPACE, TYPE, useTheme } from '../theme/tokens';
-import { CURRENCIES, CurrencyCode } from '../types/finance';
+import { RADIUS, TYPE, useTheme } from '../theme/tokens';
+import { CURRENCIES, CurrencyCode, ThemeMode } from '../types/finance';
 
 interface VaultScreenProps {
   onToast: (message: string) => void;
@@ -15,7 +15,7 @@ interface VaultScreenProps {
 
 export function VaultScreen({ onToast }: VaultScreenProps) {
   const theme = useTheme();
-  const { snapshot, setCurrency, setAppLock, resetDemoData, clearAllTransactions } = useFinance();
+  const { snapshot, setCurrency, setAppLock, setThemeMode, resetDemoData, clearAllTransactions } = useFinance();
 
   const handleToggleAppLock = async (next: boolean) => {
     if (Platform.OS === 'web') {
@@ -122,26 +122,61 @@ export function VaultScreen({ onToast }: VaultScreenProps) {
   return (
     <View>
       {/* Local-First Storage Statement */}
-      <View style={[styles.card, { backgroundColor: theme.bgCell, borderColor: theme.separator }]}>
-        <View style={styles.eyebrowRow}>
-          <Text style={[TYPE.caption1, { color: theme.label2, letterSpacing: 0.5 }]}>
-            LOCAL-FIRST STORAGE
-          </Text>
-          <View style={[styles.solidBadge, { backgroundColor: theme.accentFill }]}>
-            <Text style={[TYPE.caption2, { color: theme.accentOnFill }]}>Private</Text>
-          </View>
-        </View>
-        <Text style={[TYPE.subhead, { color: theme.label2, fontWeight: '400', lineHeight: 21, marginTop: 6 }]}>
+      <View style={styles.introSection}>
+        <Text style={[TYPE.subhead, { color: theme.label, fontWeight: '600' }]}>
+          Local-First Vault
+        </Text>
+        <Text style={[TYPE.footnote, { color: theme.label2, lineHeight: 20, marginTop: 4 }]}>
           Every transaction, budget, and bill lives strictly on this device in local SQLite. No account, no cloud server, no tracking.
         </Text>
       </View>
 
+      <View style={[styles.sectionDivider, { backgroundColor: theme.separator }]} />
+
+      {/* Appearance */}
+      <View style={styles.section}>
+        <Text style={[TYPE.subhead, styles.sectionTitle, { color: theme.label }]}>Appearance</Text>
+        <View style={[styles.segmented, { backgroundColor: theme.segmentTrack }]}>
+          {(['system', 'light', 'dark'] as ThemeMode[]).map((mode) => {
+            const active = (snapshot.settings.themeMode || 'system') === mode;
+            const label = mode === 'system' ? 'System' : mode === 'light' ? 'Light' : 'Dark';
+            return (
+              <Pressable
+                key={mode}
+                onPress={async () => {
+                  if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
+                  await setThemeMode(mode);
+                  onToast(`Theme set to ${label}`);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={[
+                  styles.segmentBtn,
+                  active && { backgroundColor: theme.segmentSelected },
+                ]}
+              >
+                <Text
+                  style={[
+                    TYPE.footnote,
+                    { color: active ? theme.label : theme.label2, fontWeight: active ? '600' : '500' },
+                  ]}
+                >
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={[styles.sectionDivider, { backgroundColor: theme.separator }]} />
+
       {/* Security */}
-      <Text style={[TYPE.footnote, styles.sectionTitle, { color: theme.label2 }]}>SECURITY</Text>
-      <View style={[styles.listCard, { backgroundColor: theme.bgCell, borderColor: theme.separator }]}>
+      <View style={styles.section}>
+        <Text style={[TYPE.subhead, styles.sectionTitle, { color: theme.label }]}>Security</Text>
         <View style={styles.row}>
           <View style={styles.rowMain}>
-            <Text style={[TYPE.subhead, { color: theme.label }]}>App Lock</Text>
+            <Text style={[TYPE.subhead, { color: theme.label, fontWeight: '500' }]}>App Lock</Text>
             <Text style={[TYPE.footnote, { color: theme.label2 }]}>
               Require Face ID or Fingerprint
             </Text>
@@ -155,9 +190,11 @@ export function VaultScreen({ onToast }: VaultScreenProps) {
         </View>
       </View>
 
+      <View style={[styles.sectionDivider, { backgroundColor: theme.separator }]} />
+
       {/* Currency */}
-      <Text style={[TYPE.footnote, styles.sectionTitle, { color: theme.label2 }]}>CURRENCY</Text>
-      <View style={[styles.card, { backgroundColor: theme.bgCell, borderColor: theme.separator, paddingVertical: 12 }]}>
+      <View style={styles.section}>
+        <Text style={[TYPE.subhead, styles.sectionTitle, { color: theme.label }]}>Currency</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
           {(Object.keys(CURRENCIES) as CurrencyCode[]).map((code) => {
             const active = code === snapshot.settings.currency;
@@ -172,7 +209,7 @@ export function VaultScreen({ onToast }: VaultScreenProps) {
                 style={[
                   styles.chip,
                   {
-                    backgroundColor: active ? theme.accentFill : theme.bgCell,
+                    backgroundColor: active ? theme.accentFill : 'transparent',
                     borderColor: active ? 'transparent' : theme.separatorStrong,
                   },
                 ]}
@@ -191,12 +228,15 @@ export function VaultScreen({ onToast }: VaultScreenProps) {
         </ScrollView>
       </View>
 
+      <View style={[styles.sectionDivider, { backgroundColor: theme.separator }]} />
+
       {/* Backup & Data */}
-      <Text style={[TYPE.footnote, styles.sectionTitle, { color: theme.label2 }]}>BACKUP &amp; DATA</Text>
-      <View style={[styles.listCard, { backgroundColor: theme.bgCell, borderColor: theme.separator }]}>
+      <View style={styles.section}>
+        <Text style={[TYPE.subhead, styles.sectionTitle, { color: theme.label }]}>Backup &amp; Data</Text>
+
         <Pressable
           onPress={handleExportJson}
-          style={({ pressed }) => [styles.row, { backgroundColor: pressed ? theme.fill2 : 'transparent' }]}
+          style={({ pressed }) => [styles.row, { opacity: pressed ? 0.55 : 1 }]}
         >
           <View style={styles.rowMain}>
             <Text style={[TYPE.subhead, { color: theme.label }]}>Export JSON Backup</Text>
@@ -205,11 +245,11 @@ export function VaultScreen({ onToast }: VaultScreenProps) {
           <Download size={17} color={theme.label2} strokeWidth={1.9} />
         </Pressable>
 
-        <View style={[styles.divider, { backgroundColor: theme.separator }]} />
+        <View style={[styles.innerDivider, { backgroundColor: theme.separator }]} />
 
         <Pressable
           onPress={handleExportCsv}
-          style={({ pressed }) => [styles.row, { backgroundColor: pressed ? theme.fill2 : 'transparent' }]}
+          style={({ pressed }) => [styles.row, { opacity: pressed ? 0.55 : 1 }]}
         >
           <View style={styles.rowMain}>
             <Text style={[TYPE.subhead, { color: theme.label }]}>Export CSV</Text>
@@ -218,11 +258,11 @@ export function VaultScreen({ onToast }: VaultScreenProps) {
           <Download size={17} color={theme.label2} strokeWidth={1.9} />
         </Pressable>
 
-        <View style={[styles.divider, { backgroundColor: theme.separator }]} />
+        <View style={[styles.innerDivider, { backgroundColor: theme.separator }]} />
 
         <Pressable
           onPress={confirmResetDemo}
-          style={({ pressed }) => [styles.row, { backgroundColor: pressed ? theme.fill2 : 'transparent' }]}
+          style={({ pressed }) => [styles.row, { opacity: pressed ? 0.55 : 1 }]}
         >
           <View style={styles.rowMain}>
             <Text style={[TYPE.subhead, { color: theme.label }]}>Reset Demo Data</Text>
@@ -231,11 +271,11 @@ export function VaultScreen({ onToast }: VaultScreenProps) {
           <RotateCcw size={17} color={theme.label2} strokeWidth={1.9} />
         </Pressable>
 
-        <View style={[styles.divider, { backgroundColor: theme.separator }]} />
+        <View style={[styles.innerDivider, { backgroundColor: theme.separator }]} />
 
         <Pressable
           onPress={confirmClearAll}
-          style={({ pressed }) => [styles.row, { backgroundColor: pressed ? theme.fill2 : 'transparent' }]}
+          style={({ pressed }) => [styles.row, { opacity: pressed ? 0.55 : 1 }]}
         >
           <View style={styles.rowMain}>
             <Text style={[TYPE.subhead, { color: theme.dangerText }]}>Clear All Entries</Text>
@@ -249,38 +289,36 @@ export function VaultScreen({ onToast }: VaultScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: RADIUS.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 18,
-    marginBottom: 16,
+  introSection: {
+    paddingTop: 6,
+    paddingBottom: 20,
   },
-  eyebrowRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  sectionDivider: {
+    height: StyleSheet.hairlineWidth,
   },
-  solidBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: RADIUS.pill,
+  section: {
+    paddingVertical: 20,
   },
   sectionTitle: {
     fontWeight: '600',
-    letterSpacing: 0.5,
-    paddingHorizontal: 4,
-    paddingBottom: 8,
+    marginBottom: 12,
   },
-  listCard: {
-    borderRadius: RADIUS.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-    marginBottom: 18,
+  segmented: {
+    flexDirection: 'row',
+    padding: 3,
+    borderRadius: 10,
+    gap: 3,
+  },
+  segmentBtn: {
+    flex: 1,
+    minHeight: 36,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   row: {
-    minHeight: 58,
-    paddingHorizontal: SPACE[4],
-    paddingVertical: 11,
+    minHeight: 54,
+    paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -290,15 +328,14 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
-  divider: {
+  innerDivider: {
     height: StyleSheet.hairlineWidth,
-    marginHorizontal: SPACE[4],
   },
   chipsRow: {
     gap: 8,
   },
   chip: {
-    minHeight: 38,
+    minHeight: 36,
     paddingHorizontal: 14,
     borderRadius: RADIUS.pill,
     borderWidth: StyleSheet.hairlineWidth,

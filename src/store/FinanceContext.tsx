@@ -11,12 +11,14 @@ import {
   initDatabase,
   replaceAllData,
 } from '../db/database';
+import { ThemePreferenceContext } from '../theme/tokens';
 import {
   AppSettings,
   CategoryName,
   CurrencyCode,
   FinanceSnapshot,
   RecurringBill,
+  ThemeMode,
   Transaction,
   TransactionType,
 } from '../types/finance';
@@ -44,6 +46,7 @@ interface FinanceContextValue {
   toggleBillPaid: (billId: string) => Promise<{ paid: boolean; billName: string }>;
   setCurrency: (currency: CurrencyCode) => Promise<void>;
   setAppLock: (enabled: boolean) => Promise<void>;
+  setThemeMode: (mode: ThemeMode) => Promise<void>;
   resetDemoData: () => Promise<void>;
   clearAllTransactions: () => Promise<void>;
 }
@@ -51,7 +54,7 @@ interface FinanceContextValue {
 const FinanceContext = createContext<FinanceContextValue | null>(null);
 
 const EMPTY_SNAPSHOT: FinanceSnapshot = {
-  settings: { currency: 'INR', monthlyBudget: 60000, appLock: false },
+  settings: { currency: 'INR', monthlyBudget: 60000, appLock: false, themeMode: 'system' },
   categoryLimits: {},
   bills: [],
   transactions: [],
@@ -221,14 +224,23 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const setThemeMode = useCallback(async (mode: ThemeMode) => {
+    await dbSaveSetting('themeMode', mode);
+    setSnapshot((prev) => ({
+      ...prev,
+      settings: { ...prev.settings, themeMode: mode },
+    }));
+  }, []);
+
   const resetDemoData = useCallback(async () => {
     const seed = buildSeedSnapshot();
     seed.settings.appLock = snapshot.settings.appLock;
     seed.settings.currency = snapshot.settings.currency;
+    seed.settings.themeMode = snapshot.settings.themeMode;
     await replaceAllData(seed);
     setSnapshot(seed);
     setSelectedMonthKey(getCurrentMonthKey());
-  }, [snapshot.settings.appLock, snapshot.settings.currency]);
+  }, [snapshot.settings.appLock, snapshot.settings.currency, snapshot.settings.themeMode]);
 
   const clearAllTransactions = useCallback(async () => {
     const cleared: FinanceSnapshot = {
@@ -256,11 +268,18 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     toggleBillPaid,
     setCurrency,
     setAppLock,
+    setThemeMode,
     resetDemoData,
     clearAllTransactions,
   };
 
-  return <FinanceContext.Provider value={value}>{children}</FinanceContext.Provider>;
+  return (
+    <FinanceContext.Provider value={value}>
+      <ThemePreferenceContext.Provider value={snapshot.settings.themeMode || 'system'}>
+        {children}
+      </ThemePreferenceContext.Provider>
+    </FinanceContext.Provider>
+  );
 }
 
 export function useFinance(): FinanceContextValue {

@@ -6,6 +6,7 @@ import {
   CurrencyCode,
   FinanceSnapshot,
   RecurringBill,
+  ThemeMode,
   Transaction,
   TransactionType,
 } from '../types/finance';
@@ -32,6 +33,10 @@ export function buildSeedSnapshot(): FinanceSnapshot {
   };
   const prevDate = new Date(yr, mo - 2, 1);
   const prevMonthKey = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+  const prev2Date = new Date(yr, mo - 3, 1);
+  const prev2MonthKey = `${prev2Date.getFullYear()}-${String(prev2Date.getMonth() + 1).padStart(2, '0')}`;
+  const prev3Date = new Date(yr, mo - 4, 1);
+  const prev3MonthKey = `${prev3Date.getFullYear()}-${String(prev3Date.getMonth() + 1).padStart(2, '0')}`;
   const now = Date.now();
 
   return {
@@ -39,6 +44,7 @@ export function buildSeedSnapshot(): FinanceSnapshot {
       currency: 'INR',
       monthlyBudget: 60000,
       appLock: false,
+      themeMode: 'system',
     },
     categoryLimits: {
       Food: 12000,
@@ -70,6 +76,11 @@ export function buildSeedSnapshot(): FinanceSnapshot {
       { id: 't13', type: 'income', amount: 95000, category: 'Salary', note: 'Previous month salary', date: `${prevMonthKey}-01`, createdAt: now - 200000 },
       { id: 't14', type: 'expense', amount: 18000, category: 'Bills', note: 'Apartment Rent', date: `${prevMonthKey}-01`, createdAt: now - 190000 },
       { id: 't15', type: 'expense', amount: 11200, category: 'Food', note: 'Dining & meals', date: `${prevMonthKey}-14`, createdAt: now - 180000 },
+      { id: 't16', type: 'expense', amount: 7400, category: 'Groceries', note: 'Monthly groceries', date: `${prevMonthKey}-10`, createdAt: now - 175000 },
+      { id: 't17', type: 'income', amount: 95000, category: 'Salary', note: 'Monthly salary', date: `${prev2MonthKey}-01`, createdAt: now - 250000 },
+      { id: 't18', type: 'expense', amount: 44800, category: 'Bills', note: 'Rent, utilities & essentials', date: `${prev2MonthKey}-08`, createdAt: now - 240000 },
+      { id: 't19', type: 'income', amount: 92000, category: 'Salary', note: 'Monthly salary', date: `${prev3MonthKey}-01`, createdAt: now - 300000 },
+      { id: 't20', type: 'expense', amount: 39200, category: 'Bills', note: 'Rent & monthly expenses', date: `${prev3MonthKey}-12`, createdAt: now - 290000 },
     ],
   };
 }
@@ -159,6 +170,7 @@ export async function loadSnapshot(): Promise<FinanceSnapshot> {
     currency: (settingsMap.get('currency') as CurrencyCode) || 'INR',
     monthlyBudget: Number(settingsMap.get('monthlyBudget')) || 60000,
     appLock: settingsMap.get('appLock') === '1',
+    themeMode: (settingsMap.get('themeMode') as ThemeMode) || 'system',
   };
 
   const limitRows = await db.getAllAsync<{ category: string; monthly_limit: number }>(
@@ -239,6 +251,10 @@ export async function replaceAllData(snap: FinanceSnapshot): Promise<void> {
       'appLock',
       snap.settings.appLock ? '1' : '0',
     ]);
+    await db.runAsync('INSERT INTO kv_settings (key, value) VALUES (?, ?)', [
+      'themeMode',
+      snap.settings.themeMode || 'system',
+    ]);
 
     for (const [cat, limit] of Object.entries(snap.categoryLimits)) {
       await db.runAsync('INSERT INTO category_limits (category, monthly_limit) VALUES (?, ?)', [cat, limit]);
@@ -296,6 +312,7 @@ export async function dbSaveSetting(key: string, value: string): Promise<void> {
     if (key === 'currency') snap.settings.currency = value as CurrencyCode;
     if (key === 'monthlyBudget') snap.settings.monthlyBudget = Number(value);
     if (key === 'appLock') snap.settings.appLock = value === '1';
+    if (key === 'themeMode') snap.settings.themeMode = value as ThemeMode;
     writeWebSnapshot(snap);
     return;
   }

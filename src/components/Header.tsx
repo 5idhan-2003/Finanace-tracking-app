@@ -109,6 +109,8 @@ export function Header({
       <Modal
         visible={menuOpen}
         transparent
+        statusBarTranslucent
+        navigationBarTranslucent
         animationType="fade"
         onRequestClose={() => setMenuOpen(false)}
       >
@@ -158,8 +160,8 @@ export function Header({
 const styles = StyleSheet.create({
   wrapper: {
     zIndex: 20,
-    paddingHorizontal: SPACE[4],
-    paddingBottom: 10,
+    paddingHorizontal: SPACE[5],
+    paddingBottom: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   row: {
@@ -189,7 +191,7 @@ const styles = StyleSheet.create({
   },
   popover: {
     position: 'absolute',
-    right: SPACE[4],
+    right: SPACE[5],
     minWidth: 196,
     padding: 5,
     borderRadius: 16,
