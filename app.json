@@ -2,17 +2,20 @@
   "expo": {
     "name": "Kakei",
     "slug": "kakei",
+    "owner": "sidhans-team",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
+      "bundleIdentifier": "com.sidhan.kakei",
       "infoPlist": {
         "NSFaceIDUsageDescription": "Use Face ID to unlock your private finance vault."
       }
     },
     "android": {
+      "package": "com.sidhan.kakei",
       "adaptiveIcon": {
         "backgroundColor": "#111111",
         "foregroundImage": "./assets/android-icon-foreground.png",
