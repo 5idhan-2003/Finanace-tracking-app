@@ -31,21 +31,35 @@ export function OverviewScreen({ onNavigate, onSelectTransaction }: OverviewScre
   const currency = snapshot.settings.currency;
   const budget = snapshot.settings.monthlyBudget;
 
-  const { income, spent, remaining, pct, daysLeft, safePerDay, isCurrentMonth } = useMemo(() => {
+  const {
+    income,
+    spent,
+    heroValue,
+    hasBudgetCap,
+    activeTotal,
+    pct,
+    daysLeft,
+    safePerDay,
+    isCurrentMonth,
+  } = useMemo(() => {
     const inc = monthTransactions
       .filter((t) => t.type === 'income')
       .reduce((sum, t) => sum + t.amount, 0);
     const exp = monthTransactions
       .filter((t) => t.type === 'expense')
       .reduce((sum, t) => sum + t.amount, 0);
-    const rem = budget - exp;
-    const p = budget > 0 ? Math.round((exp / budget) * 100) : 0;
+    const hasCap = budget > 0;
+    const base = hasCap ? budget : inc;
+    const rem = base - exp;
+    const p = base > 0 ? Math.round((exp / base) * 100) : 0;
     const { daysLeft: dLeft } = getDaysRemainingInMonth(selectedMonth.key);
     const safe = rem > 0 ? Math.floor(rem / dLeft) : 0;
     return {
       income: inc,
       spent: exp,
-      remaining: rem,
+      heroValue: rem,
+      hasBudgetCap: hasCap,
+      activeTotal: base,
       pct: p,
       daysLeft: dLeft,
       safePerDay: safe,
@@ -143,17 +157,13 @@ export function OverviewScreen({ onNavigate, onSelectTransaction }: OverviewScre
         <InsightsView onSelectTransaction={onSelectTransaction} />
       ) : (
         <View>
-      {/* Hero Budget Section (Cardless Editorial) */}
+      {/* Hero Budget / Balance Section (Cardless Editorial) */}
       <View style={styles.heroSection}>
         <View style={styles.rowBetween}>
           <Text style={[TYPE.footnote, { color: theme.label2 }]}>
-            {budget > 0
-              ? remaining >= 0
-                ? 'Remaining this month'
-                : 'Over monthly budget'
-              : 'Spent this month'}
+            {hasBudgetCap && heroValue < 0 ? 'Over monthly budget' : 'Remaining this month'}
           </Text>
-          <Text style={[TYPE.footnote, TABULAR, { color: budget > 0 && pct > 100 ? theme.dangerText : theme.label2 }]}>
+          <Text style={[TYPE.footnote, TABULAR, { color: activeTotal > 0 && pct > 100 ? theme.dangerText : theme.label2 }]}>
             {isCurrentMonth ? `${daysLeft} days left` : `${selectedMonth.daysInMonth} days`}
           </Text>
         </View>
@@ -163,10 +173,10 @@ export function OverviewScreen({ onNavigate, onSelectTransaction }: OverviewScre
           numberOfLines={1}
           adjustsFontSizeToFit
         >
-          {formatMoney(budget > 0 ? remaining : spent, currency)}
+          {formatMoney(heroValue, currency)}
         </Text>
 
-        {budget > 0 ? (
+        {activeTotal > 0 ? (
           <>
             <View style={[styles.track, { backgroundColor: theme.barTrack }]}>
               <View
@@ -179,7 +189,9 @@ export function OverviewScreen({ onNavigate, onSelectTransaction }: OverviewScre
 
             <View style={styles.barCaptionRow}>
               <Text style={[TYPE.footnote, TABULAR, { color: theme.label2 }]}>
-                {pct}% of {formatMoney(budget, currency)}
+                {hasBudgetCap
+                  ? `${pct}% of ${formatMoney(budget, currency)}`
+                  : `${pct}% of income`}
               </Text>
               <Text style={[TYPE.footnote, TABULAR, { color: theme.label2 }]}>
                 {formatMoney(safePerDay, currency)} / day safe
@@ -189,7 +201,7 @@ export function OverviewScreen({ onNavigate, onSelectTransaction }: OverviewScre
         ) : (
           <Pressable onPress={() => onNavigate('plan')} hitSlop={8}>
             <Text style={[TYPE.footnote, { color: theme.label2, fontWeight: '500' }]}>
-              No monthly budget set · Set in Plan →
+              Log income or set a monthly cap in Plan →
             </Text>
           </Pressable>
         )}
