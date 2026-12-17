@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
-  buildSeedSnapshot,
+  buildEmptySnapshot,
   dbDeleteBill,
   dbDeleteTransaction,
   dbInsertBill,
@@ -49,14 +49,13 @@ interface FinanceContextValue {
   setCurrency: (currency: CurrencyCode) => Promise<void>;
   setAppLock: (enabled: boolean) => Promise<void>;
   setThemeMode: (mode: ThemeMode) => Promise<void>;
-  resetDemoData: () => Promise<void>;
   clearAllTransactions: () => Promise<void>;
 }
 
 const FinanceContext = createContext<FinanceContextValue | null>(null);
 
 const EMPTY_SNAPSHOT: FinanceSnapshot = {
-  settings: { currency: 'INR', monthlyBudget: 60000, appLock: false, themeMode: 'system' },
+  settings: { currency: 'INR', monthlyBudget: 0, appLock: false, themeMode: 'system' },
   categoryLimits: {},
   bills: [],
   transactions: [],
@@ -138,10 +137,12 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
 
   const updateCategoryLimit = useCallback(async (category: string, limit: number) => {
     await dbSaveCategoryLimit(category, limit);
-    setSnapshot((prev) => ({
-      ...prev,
-      categoryLimits: { ...prev.categoryLimits, [category]: limit },
-    }));
+    setSnapshot((prev) => {
+      const nextLimits = { ...prev.categoryLimits };
+      if (limit > 0) nextLimits[category] = limit;
+      else delete nextLimits[category];
+      return { ...prev, categoryLimits: nextLimits };
+    });
   }, []);
 
   const addBill = useCallback(async (input: { name: string; amount: number; dueDay: number }) => {
@@ -257,25 +258,16 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  const resetDemoData = useCallback(async () => {
-    const seed = buildSeedSnapshot();
-    seed.settings.appLock = snapshot.settings.appLock;
-    seed.settings.currency = snapshot.settings.currency;
-    seed.settings.themeMode = snapshot.settings.themeMode;
-    await replaceAllData(seed);
-    setSnapshot(seed);
-    setSelectedMonthKey(getCurrentMonthKey());
-  }, [snapshot.settings.appLock, snapshot.settings.currency, snapshot.settings.themeMode]);
-
   const clearAllTransactions = useCallback(async () => {
-    const cleared: FinanceSnapshot = {
-      ...snapshot,
-      bills: snapshot.bills.map((b) => ({ ...b, paidMonths: [] })),
-      transactions: [],
-    };
+    const cleared = buildEmptySnapshot({
+      currency: snapshot.settings.currency,
+      appLock: snapshot.settings.appLock,
+      themeMode: snapshot.settings.themeMode,
+      monthlyBudget: 0,
+    });
     await replaceAllData(cleared);
     setSnapshot(cleared);
-  }, [snapshot]);
+  }, [snapshot.settings.currency, snapshot.settings.appLock, snapshot.settings.themeMode]);
 
   const value: FinanceContextValue = {
     ready,
@@ -295,7 +287,6 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     setCurrency,
     setAppLock,
     setThemeMode,
-    resetDemoData,
     clearAllTransactions,
   };
 

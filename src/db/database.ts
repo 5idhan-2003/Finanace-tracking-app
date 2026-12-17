@@ -10,9 +10,8 @@ import {
   Transaction,
   TransactionType,
 } from '../types/finance';
-import { getCurrentMonthKey } from '../utils/format';
 
-const WEB_STORAGE_KEY = 'kakei_finance_sqlite_fallback_v1';
+const WEB_STORAGE_KEY = 'kakei_finance_local_v1';
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
@@ -23,65 +22,17 @@ function getDb(): Promise<SQLite.SQLiteDatabase> {
   return dbPromise;
 }
 
-export function buildSeedSnapshot(): FinanceSnapshot {
-  const monthKey = getCurrentMonthKey();
-  const [yr, mo] = monthKey.split('-').map(Number);
-  const today = new Date().getDate();
-  const day = (offset: number) => {
-    const d = Math.max(1, today - offset);
-    return `${yr}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-  };
-  const prevDate = new Date(yr, mo - 2, 1);
-  const prevMonthKey = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
-  const prev2Date = new Date(yr, mo - 3, 1);
-  const prev2MonthKey = `${prev2Date.getFullYear()}-${String(prev2Date.getMonth() + 1).padStart(2, '0')}`;
-  const prev3Date = new Date(yr, mo - 4, 1);
-  const prev3MonthKey = `${prev3Date.getFullYear()}-${String(prev3Date.getMonth() + 1).padStart(2, '0')}`;
-  const now = Date.now();
-
+export function buildEmptySnapshot(overrides?: Partial<AppSettings>): FinanceSnapshot {
   return {
     settings: {
-      currency: 'INR',
-      monthlyBudget: 60000,
-      appLock: false,
-      themeMode: 'system',
+      currency: overrides?.currency ?? 'INR',
+      monthlyBudget: overrides?.monthlyBudget ?? 0,
+      appLock: overrides?.appLock ?? false,
+      themeMode: overrides?.themeMode ?? 'system',
     },
-    categoryLimits: {
-      Food: 12000,
-      Groceries: 9000,
-      Bills: 24000,
-      Transport: 5000,
-      Coffee: 3000,
-      Shopping: 7000,
-    },
-    bills: [
-      { id: 'b1', name: 'Apartment Rent', amount: 18000, dueDay: 1, paidMonths: [prevMonthKey, monthKey] },
-      { id: 'b2', name: 'Fiber Broadband', amount: 1199, dueDay: 10, paidMonths: [prevMonthKey, monthKey] },
-      { id: 'b3', name: 'Gym Membership', amount: 2500, dueDay: 20, paidMonths: [prevMonthKey] },
-      { id: 'b4', name: 'Cloud & Music', amount: 349, dueDay: 25, paidMonths: [prevMonthKey] },
-    ],
-    transactions: [
-      { id: 't1', type: 'income', amount: 95000, category: 'Salary', note: 'Monthly salary', date: `${monthKey}-01`, createdAt: now - 120000 },
-      { id: 't2', type: 'expense', amount: 18000, category: 'Bills', note: 'Apartment Rent', date: `${monthKey}-01`, createdAt: now - 110000 },
-      { id: 't3', type: 'expense', amount: 1199, category: 'Bills', note: 'Fiber Broadband', date: day(6), createdAt: now - 100000 },
-      { id: 't4', type: 'expense', amount: 2480, category: 'Groceries', note: 'Weekly market & fruits', date: day(5), createdAt: now - 90000 },
-      { id: 't5', type: 'expense', amount: 640, category: 'Transport', note: 'Airport cab share', date: day(4), createdAt: now - 80000 },
-      { id: 't6', type: 'expense', amount: 1850, category: 'Food', note: 'Ramen dinner with friends', date: day(3), createdAt: now - 70000 },
-      { id: 't7', type: 'expense', amount: 320, category: 'Coffee', note: 'Pour-over & croissant', date: day(2), createdAt: now - 60000 },
-      { id: 't8', type: 'expense', amount: 3100, category: 'Shopping', note: 'Minimal desk lamp', date: day(2), createdAt: now - 55000 },
-      { id: 't9', type: 'expense', amount: 1420, category: 'Groceries', note: 'Oats, milk, greens', date: day(1), createdAt: now - 40000 },
-      { id: 't10', type: 'expense', amount: 890, category: 'Food', note: 'Lunch bowl', date: day(1), createdAt: now - 35000 },
-      { id: 't11', type: 'expense', amount: 280, category: 'Coffee', note: 'Iced americano', date: day(0), createdAt: now - 20000 },
-      { id: 't12', type: 'expense', amount: 740, category: 'Food', note: 'Sourdough & sushi box', date: day(0), createdAt: now - 10000 },
-      { id: 't13', type: 'income', amount: 95000, category: 'Salary', note: 'Previous month salary', date: `${prevMonthKey}-01`, createdAt: now - 200000 },
-      { id: 't14', type: 'expense', amount: 18000, category: 'Bills', note: 'Apartment Rent', date: `${prevMonthKey}-01`, createdAt: now - 190000 },
-      { id: 't15', type: 'expense', amount: 11200, category: 'Food', note: 'Dining & meals', date: `${prevMonthKey}-14`, createdAt: now - 180000 },
-      { id: 't16', type: 'expense', amount: 7400, category: 'Groceries', note: 'Monthly groceries', date: `${prevMonthKey}-10`, createdAt: now - 175000 },
-      { id: 't17', type: 'income', amount: 95000, category: 'Salary', note: 'Monthly salary', date: `${prev2MonthKey}-01`, createdAt: now - 250000 },
-      { id: 't18', type: 'expense', amount: 44800, category: 'Bills', note: 'Rent, utilities & essentials', date: `${prev2MonthKey}-08`, createdAt: now - 240000 },
-      { id: 't19', type: 'income', amount: 92000, category: 'Salary', note: 'Monthly salary', date: `${prev3MonthKey}-01`, createdAt: now - 300000 },
-      { id: 't20', type: 'expense', amount: 39200, category: 'Bills', note: 'Rent & monthly expenses', date: `${prev3MonthKey}-12`, createdAt: now - 290000 },
-    ],
+    categoryLimits: {},
+    bills: [],
+    transactions: [],
   };
 }
 
@@ -91,9 +42,9 @@ function readWebSnapshot(): FinanceSnapshot {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(WEB_STORAGE_KEY) : null;
     if (raw) return JSON.parse(raw) as FinanceSnapshot;
   } catch {}
-  const seed = buildSeedSnapshot();
-  writeWebSnapshot(seed);
-  return seed;
+  const empty = buildEmptySnapshot();
+  writeWebSnapshot(empty);
+  return empty;
 }
 
 function writeWebSnapshot(snap: FinanceSnapshot): void {
@@ -143,13 +94,13 @@ export async function initDatabase(): Promise<FinanceSnapshot> {
     );
   `);
 
-  const seededRow = await db.getFirstAsync<{ value: string }>(
+  const initRow = await db.getFirstAsync<{ value: string }>(
     'SELECT value FROM kv_settings WHERE key = ?',
     ['initialized']
   );
 
-  if (!seededRow) {
-    await replaceAllData(buildSeedSnapshot());
+  if (!initRow) {
+    await replaceAllData(buildEmptySnapshot());
   }
 
   return loadSnapshot();
@@ -166,9 +117,12 @@ export async function loadSnapshot(): Promise<FinanceSnapshot> {
   );
   const settingsMap = new Map(settingsRows.map((r) => [r.key, r.value]));
 
+  const rawBudget = settingsMap.get('monthlyBudget');
+  const parsedBudget = rawBudget !== undefined ? Number(rawBudget) : 0;
+
   const settings: AppSettings = {
     currency: (settingsMap.get('currency') as CurrencyCode) || 'INR',
-    monthlyBudget: Number(settingsMap.get('monthlyBudget')) || 60000,
+    monthlyBudget: Number.isFinite(parsedBudget) && parsedBudget >= 0 ? parsedBudget : 0,
     appLock: settingsMap.get('appLock') === '1',
     themeMode: (settingsMap.get('themeMode') as ThemeMode) || 'system',
   };
@@ -178,7 +132,9 @@ export async function loadSnapshot(): Promise<FinanceSnapshot> {
   );
   const categoryLimits: Record<string, number> = {};
   for (const r of limitRows) {
-    categoryLimits[r.category] = r.monthly_limit;
+    if (r.monthly_limit > 0) {
+      categoryLimits[r.category] = r.monthly_limit;
+    }
   }
 
   const billRows = await db.getAllAsync<{ id: string; name: string; amount: number; due_day: number }>(
@@ -257,7 +213,9 @@ export async function replaceAllData(snap: FinanceSnapshot): Promise<void> {
     ]);
 
     for (const [cat, limit] of Object.entries(snap.categoryLimits)) {
-      await db.runAsync('INSERT INTO category_limits (category, monthly_limit) VALUES (?, ?)', [cat, limit]);
+      if (limit > 0) {
+        await db.runAsync('INSERT INTO category_limits (category, monthly_limit) VALUES (?, ?)', [cat, limit]);
+      }
     }
 
     for (const b of snap.bills) {
@@ -323,15 +281,20 @@ export async function dbSaveSetting(key: string, value: string): Promise<void> {
 export async function dbSaveCategoryLimit(category: string, limit: number): Promise<void> {
   if (Platform.OS === 'web') {
     const snap = readWebSnapshot();
-    snap.categoryLimits[category] = limit;
+    if (limit > 0) snap.categoryLimits[category] = limit;
+    else delete snap.categoryLimits[category];
     writeWebSnapshot(snap);
     return;
   }
   const db = await getDb();
-  await db.runAsync('INSERT OR REPLACE INTO category_limits (category, monthly_limit) VALUES (?, ?)', [
-    category,
-    limit,
-  ]);
+  if (limit > 0) {
+    await db.runAsync('INSERT OR REPLACE INTO category_limits (category, monthly_limit) VALUES (?, ?)', [
+      category,
+      limit,
+    ]);
+  } else {
+    await db.runAsync('DELETE FROM category_limits WHERE category = ?', [category]);
+  }
 }
 
 export async function dbInsertBill(bill: RecurringBill): Promise<void> {

@@ -38,19 +38,19 @@ export function EditBudgetSheet({
 
   useEffect(() => {
     if (visible) {
-      setRaw(String(initialAmount || ''));
+      setRaw(initialAmount > 0 ? String(initialAmount) : '');
       const t = setTimeout(() => inputRef.current?.focus(), 180);
       return () => clearTimeout(t);
     }
   }, [visible, initialAmount]);
 
-  const valid = parseFloat(raw) > 0;
+  const parsed = raw.trim() === '' ? 0 : parseFloat(raw);
+  const valid = !Number.isNaN(parsed) && parsed >= 0;
 
   const handleSave = async () => {
-    const num = parseFloat(raw);
-    if (!num || num <= 0) return;
+    if (!valid) return;
     if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    await onSave(num);
+    await onSave(parsed);
     onClose();
   };
 
@@ -95,7 +95,7 @@ export function EditBudgetSheet({
             value={raw}
             onChangeText={setRaw}
             keyboardType="decimal-pad"
-            placeholder="60000"
+            placeholder="Enter amount (leave blank to clear)"
             placeholderTextColor={theme.placeholder}
             style={[styles.input, TABULAR, { backgroundColor: theme.fill2, color: theme.label }]}
           />
@@ -259,38 +259,39 @@ export function BillFormSheet({ visible, initialBill, onClose, onSave, onDelete 
   );
 }
 
-interface ConfirmSheetProps {
+interface DoubleConfirmDeleteSheetProps {
   visible: boolean;
-  title: string;
-  message: string;
-  confirmLabel: string;
-  destructive?: boolean;
   onClose: () => void;
   onConfirm: () => Promise<void> | void;
 }
 
 /**
- * Monochrome Paper & Ink confirmation sheet (replaces jarring native Android Alert dialogs).
+ * 2-Step Monochrome Double Confirmation Sheet for irreversible Clear All Data.
+ * Step 1: Warning & Continue -> Step 2: Type "DELETE" to unlock permanent wipe.
  */
-export function ConfirmSheet({
+export function DoubleConfirmDeleteSheet({
   visible,
-  title,
-  message,
-  confirmLabel,
-  destructive,
   onClose,
   onConfirm,
-}: ConfirmSheetProps) {
+}: DoubleConfirmDeleteSheetProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const [step, setStep] = useState<1 | 2>(1);
+  const [typed, setTyped] = useState('');
 
-  const handleConfirm = async () => {
+  useEffect(() => {
+    if (visible) {
+      setStep(1);
+      setTyped('');
+    }
+  }, [visible]);
+
+  const canDelete = typed.trim().toUpperCase() === 'DELETE';
+
+  const handleFinalConfirm = async () => {
+    if (!canDelete) return;
     if (Platform.OS !== 'web') {
-      Haptics.notificationAsync(
-        destructive
-          ? Haptics.NotificationFeedbackType.Warning
-          : Haptics.NotificationFeedbackType.Success
-      ).catch(() => {});
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
     }
     await onConfirm();
     onClose();
@@ -305,7 +306,7 @@ export function ConfirmSheet({
       animationType="slide"
       onRequestClose={onClose}
     >
-      <View style={styles.backdrop}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View
           style={[
@@ -318,47 +319,112 @@ export function ConfirmSheet({
           ]}
         >
           <View style={[styles.grabber, { backgroundColor: theme.separatorStrong }]} />
-          <Text style={[TYPE.headline, { color: theme.label, marginBottom: 6 }]}>{title}</Text>
-          <Text style={[TYPE.subhead, { color: theme.label2, fontWeight: '400', lineHeight: 21, marginBottom: 20 }]}>
-            {message}
-          </Text>
 
-          <View style={{ gap: 10 }}>
-            <Pressable
-              onPress={handleConfirm}
-              style={({ pressed }) => [
-                styles.actionBtn,
-                {
-                  backgroundColor: destructive ? theme.dangerBg : theme.accentFill,
-                  opacity: pressed ? 0.78 : 1,
-                },
-              ]}
-            >
+          {step === 1 ? (
+            <>
+              <Text style={[TYPE.caption1, { color: theme.dangerText, marginBottom: 4 }]}>
+                STEP 1 OF 2
+              </Text>
+              <Text style={[TYPE.headline, { color: theme.label, marginBottom: 6 }]}>
+                Clear All Data?
+              </Text>
               <Text
                 style={[
                   TYPE.subhead,
-                  {
-                    color: destructive ? theme.dangerText : theme.accentOnFill,
-                    fontWeight: '600',
-                  },
+                  { color: theme.label2, fontWeight: '400', lineHeight: 21, marginBottom: 20 },
                 ]}
               >
-                {confirmLabel}
+                This will permanently remove all transactions, recurring bills, monthly budget, and category limits from this device. Export a JSON or CSV backup first if you want a copy.
               </Text>
-            </Pressable>
 
-            <Pressable
-              onPress={onClose}
-              style={({ pressed }) => [
-                styles.actionBtn,
-                { backgroundColor: theme.fill2, opacity: pressed ? 0.72 : 1 },
-              ]}
-            >
-              <Text style={[TYPE.subhead, { color: theme.label, fontWeight: '500' }]}>Cancel</Text>
-            </Pressable>
-          </View>
+              <View style={{ gap: 10 }}>
+                <Pressable
+                  onPress={() => {
+                    if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
+                    setStep(2);
+                  }}
+                  style={({ pressed }) => [
+                    styles.actionBtn,
+                    { backgroundColor: theme.dangerBg, opacity: pressed ? 0.78 : 1 },
+                  ]}
+                >
+                  <Text style={[TYPE.subhead, { color: theme.dangerText, fontWeight: '600' }]}>
+                    Continue
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={onClose}
+                  style={({ pressed }) => [
+                    styles.actionBtn,
+                    { backgroundColor: theme.fill2, opacity: pressed ? 0.72 : 1 },
+                  ]}
+                >
+                  <Text style={[TYPE.subhead, { color: theme.label, fontWeight: '500' }]}>Cancel</Text>
+                </Pressable>
+              </View>
+            </>
+          ) : (
+            <>
+              <Text style={[TYPE.caption1, { color: theme.dangerText, marginBottom: 4 }]}>
+                STEP 2 OF 2 · FINAL CONFIRMATION
+              </Text>
+              <Text style={[TYPE.headline, { color: theme.label, marginBottom: 6 }]}>
+                Confirm Permanent Delete
+              </Text>
+              <Text
+                style={[
+                  TYPE.subhead,
+                  { color: theme.label2, fontWeight: '400', lineHeight: 21, marginBottom: 14 },
+                ]}
+              >
+                This action cannot be undone. Type DELETE below to erase everything.
+              </Text>
+
+              <TextInput
+                value={typed}
+                onChangeText={setTyped}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                placeholder="Type DELETE"
+                placeholderTextColor={theme.placeholder}
+                style={[
+                  styles.input,
+                  { backgroundColor: theme.fill2, color: theme.label, marginBottom: 16 },
+                ]}
+              />
+
+              <View style={{ gap: 10 }}>
+                <Pressable
+                  onPress={handleFinalConfirm}
+                  disabled={!canDelete}
+                  style={({ pressed }) => [
+                    styles.actionBtn,
+                    {
+                      backgroundColor: theme.dangerBg,
+                      opacity: !canDelete ? 0.35 : pressed ? 0.78 : 1,
+                    },
+                  ]}
+                >
+                  <Text style={[TYPE.subhead, { color: theme.dangerText, fontWeight: '600' }]}>
+                    Delete Everything
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={onClose}
+                  style={({ pressed }) => [
+                    styles.actionBtn,
+                    { backgroundColor: theme.fill2, opacity: pressed ? 0.72 : 1 },
+                  ]}
+                >
+                  <Text style={[TYPE.subhead, { color: theme.label, fontWeight: '500' }]}>Cancel</Text>
+                </Pressable>
+              </View>
+            </>
+          )}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

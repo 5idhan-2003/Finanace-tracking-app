@@ -6,7 +6,7 @@ import { CategoryIcon } from '../components/CategoryIcon';
 import { BillFormSheet, EditBudgetSheet } from '../components/PlanSheets';
 import { useFinance } from '../store/FinanceContext';
 import { RADIUS, TABULAR, TYPE, useTheme } from '../theme/tokens';
-import { RecurringBill } from '../types/finance';
+import { EXPENSE_CATEGORIES, RecurringBill } from '../types/finance';
 import { formatMoney } from '../utils/format';
 
 interface PlanScreenProps {
@@ -89,26 +89,43 @@ export function PlanScreen({ onToast }: PlanScreenProps) {
             onPress={() => setEditTarget({ kind: 'monthly', amount: budget })}
             hitSlop={10}
           >
-            <Text style={[TYPE.footnote, { color: theme.label, fontWeight: '600' }]}>Edit</Text>
+            <Text style={[TYPE.footnote, { color: theme.label, fontWeight: '600' }]}>
+              {budget > 0 ? 'Edit' : 'Set'}
+            </Text>
           </Pressable>
         </View>
 
-        <Text style={[TYPE.heroAmount, TABULAR, styles.capAmount, { color: theme.label, fontSize: 34 }]}>
-          {formatMoney(budget, currency)}
+        <Text
+          style={[
+            TYPE.heroAmount,
+            TABULAR,
+            styles.capAmount,
+            { color: budget > 0 ? theme.label : theme.label3, fontSize: 34 },
+          ]}
+        >
+          {budget > 0 ? formatMoney(budget, currency) : 'Not set'}
         </Text>
 
-        <View style={[styles.track, { backgroundColor: theme.barTrack }]}>
-          <View style={[styles.trackFill, { backgroundColor: theme.barFill, width: `${pct}%` }]} />
-        </View>
+        {budget > 0 ? (
+          <>
+            <View style={[styles.track, { backgroundColor: theme.barTrack }]}>
+              <View style={[styles.trackFill, { backgroundColor: theme.barFill, width: `${pct}%` }]} />
+            </View>
 
-        <View style={styles.subRow}>
+            <View style={styles.subRow}>
+              <Text style={[TYPE.footnote, TABULAR, { color: theme.label2 }]}>
+                {formatMoney(spent, currency)} spent · {formatMoney(left, currency)} left
+              </Text>
+              {savedPct !== null && (
+                <Text style={[TYPE.footnote, TABULAR, { color: theme.label2 }]}>Saved {savedPct}%</Text>
+              )}
+            </View>
+          </>
+        ) : (
           <Text style={[TYPE.footnote, TABULAR, { color: theme.label2 }]}>
-            {formatMoney(spent, currency)} spent · {formatMoney(left, currency)} left
+            {formatMoney(spent, currency)} spent this month · Tap Set to add a monthly cap
           </Text>
-          {savedPct !== null && (
-            <Text style={[TYPE.footnote, TABULAR, { color: theme.label2 }]}>Saved {savedPct}%</Text>
-          )}
-        </View>
+        )}
       </View>
 
       <View style={[styles.sectionDivider, { backgroundColor: theme.separator }]} />
@@ -120,9 +137,10 @@ export function PlanScreen({ onToast }: PlanScreenProps) {
           <Text style={[TYPE.footnote, { color: theme.label3 }]}>Tap to edit</Text>
         </View>
 
-        {Object.entries(snapshot.categoryLimits).map(([cat, limit], idx) => {
+        {EXPENSE_CATEGORIES.map((cat, idx) => {
+          const limit = snapshot.categoryLimits[cat] || 0;
           const used = spentByCategory[cat] || 0;
-          const over = used > limit;
+          const over = limit > 0 && used > limit;
           const barPct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
           return (
             <Pressable
@@ -132,7 +150,7 @@ export function PlanScreen({ onToast }: PlanScreenProps) {
                 setEditTarget({ kind: 'category', name: cat, amount: limit });
               }}
               accessibilityRole="button"
-              accessibilityLabel={`Edit ${cat} limit, currently ${formatMoney(limit, currency)}`}
+              accessibilityLabel={`Edit ${cat} limit`}
               style={({ pressed }) => [
                 styles.catItem,
                 idx > 0 && { marginTop: 6 },
@@ -154,14 +172,16 @@ export function PlanScreen({ onToast }: PlanScreenProps) {
                     {formatMoney(used, currency)}
                   </Text>
                   <Text style={[TYPE.footnote, TABULAR, { color: theme.label3 }]}>
-                    / {formatMoney(limit, currency)}
+                    {limit > 0 ? `/ ${formatMoney(limit, currency)}` : '· No limit'}
                   </Text>
                   <ChevronRight size={14} color={theme.label3} strokeWidth={2} />
                 </View>
               </View>
-              <View style={[styles.trackThin, { backgroundColor: theme.barTrack }]}>
-                <View style={[styles.trackFill, { backgroundColor: theme.barFill, width: `${barPct}%` }]} />
-              </View>
+              {limit > 0 && (
+                <View style={[styles.trackThin, { backgroundColor: theme.barTrack }]}>
+                  <View style={[styles.trackFill, { backgroundColor: theme.barFill, width: `${barPct}%` }]} />
+                </View>
+              )}
             </Pressable>
           );
         })}
@@ -255,10 +275,10 @@ export function PlanScreen({ onToast }: PlanScreenProps) {
           if (!editTarget) return;
           if (editTarget.kind === 'category') {
             await updateCategoryLimit(editTarget.name, val);
-            onToast(`${editTarget.name} limit updated`);
+            onToast(val > 0 ? `${editTarget.name} limit updated` : `${editTarget.name} limit cleared`);
           } else {
             await updateMonthlyBudget(val);
-            onToast('Monthly budget updated');
+            onToast(val > 0 ? 'Monthly budget updated' : 'Monthly budget cleared');
           }
         }}
       />

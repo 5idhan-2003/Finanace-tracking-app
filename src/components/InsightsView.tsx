@@ -288,7 +288,7 @@ export function InsightsView({ onSelectTransaction }: InsightsViewProps) {
               style={[
                 styles.pulseVal,
                 TABULAR,
-                { color: metrics.projectedDelta < 0 ? theme.dangerText : theme.label },
+                { color: budget > 0 && metrics.projectedDelta < 0 ? theme.dangerText : theme.label },
               ]}
               numberOfLines={1}
               adjustsFontSizeToFit
@@ -306,7 +306,7 @@ export function InsightsView({ onSelectTransaction }: InsightsViewProps) {
         <View style={styles.sectionHeader}>
           <Text style={[TYPE.subhead, { color: theme.label, fontWeight: '600' }]}>Budget Pace</Text>
           <Text style={[TYPE.footnote, TABULAR, { color: theme.label2 }]}>
-            Cap · {formatMoney(budget, currency)}
+            {budget > 0 ? `Cap · ${formatMoney(budget, currency)}` : 'No cap set'}
           </Text>
         </View>
 
@@ -321,16 +321,18 @@ export function InsightsView({ onSelectTransaction }: InsightsViewProps) {
               stroke={theme.separator}
               strokeWidth={1}
             />
-            {/* Ideal pace dotted diagonal */}
-            <Line
-              x1={0}
-              y1={paceChart.idealStartY}
-              x2={paceChart.width}
-              y2={paceChart.idealEndY}
-              stroke={theme.label3}
-              strokeWidth={1.25}
-              strokeDasharray="4 4"
-            />
+            {/* Ideal pace dotted diagonal (only when budget cap is set) */}
+            {budget > 0 && (
+              <Line
+                x1={0}
+                y1={paceChart.idealStartY}
+                x2={paceChart.width}
+                y2={paceChart.idealEndY}
+                stroke={theme.label3}
+                strokeWidth={1.25}
+                strokeDasharray="4 4"
+              />
+            )}
             {/* Actual spend soft fill & solid ink line */}
             {paceChart.hasData && (
               <>
@@ -356,16 +358,18 @@ export function InsightsView({ onSelectTransaction }: InsightsViewProps) {
 
         <View style={styles.paceAxisRow}>
           <Text style={[TYPE.caption2, TABULAR, { color: theme.label3 }]}>Day 1</Text>
-          <Text style={[TYPE.caption2, { color: theme.label3 }]}>--- Ideal pace</Text>
+          {budget > 0 && <Text style={[TYPE.caption2, { color: theme.label3 }]}>--- Ideal pace</Text>}
           <Text style={[TYPE.caption2, TABULAR, { color: theme.label3 }]}>Day {totalDays}</Text>
         </View>
 
         <Text style={[TYPE.footnote, styles.paceSummary, { color: theme.label2 }]}>
           {isFutureMonth
             ? 'Spending pace will appear once this month begins.'
-            : metrics.projectedDelta >= 0
-              ? `At this pace, you'll finish ${formatMoney(metrics.projectedDelta, currency)} under your monthly cap.`
-              : `At this pace, you're tracking ${formatMoney(Math.abs(metrics.projectedDelta), currency)} over your monthly cap.`}
+            : budget <= 0
+              ? 'Set a monthly spending cap in Plan to track your pace against a target.'
+              : metrics.projectedDelta >= 0
+                ? `At this pace, you'll finish ${formatMoney(metrics.projectedDelta, currency)} under your monthly cap.`
+                : `At this pace, you're tracking ${formatMoney(Math.abs(metrics.projectedDelta), currency)} over your monthly cap.`}
         </Text>
       </View>
 

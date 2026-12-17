@@ -4,8 +4,8 @@ import { File, Paths } from 'expo-file-system';
 import * as Haptics from 'expo-haptics';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as Sharing from 'expo-sharing';
-import { Download, RotateCcw, Trash2 } from 'lucide-react-native';
-import { ConfirmSheet } from '../components/PlanSheets';
+import { Download, Trash2 } from 'lucide-react-native';
+import { DoubleConfirmDeleteSheet } from '../components/PlanSheets';
 import { useFinance } from '../store/FinanceContext';
 import { RADIUS, TYPE, useTheme } from '../theme/tokens';
 import { CURRENCIES, CurrencyCode, ThemeMode } from '../types/finance';
@@ -16,8 +16,8 @@ interface VaultScreenProps {
 
 export function VaultScreen({ onToast }: VaultScreenProps) {
   const theme = useTheme();
-  const { snapshot, setCurrency, setAppLock, setThemeMode, resetDemoData, clearAllTransactions } = useFinance();
-  const [confirmKind, setConfirmKind] = useState<'reset' | 'clear' | null>(null);
+  const { snapshot, setCurrency, setAppLock, setThemeMode, clearAllTransactions } = useFinance();
+  const [deleteSheetOpen, setDeleteSheetOpen] = useState(false);
 
   const handleToggleAppLock = async (next: boolean) => {
     if (Platform.OS === 'web') {
@@ -91,8 +91,7 @@ export function VaultScreen({ onToast }: VaultScreenProps) {
     shareTextFile('kakei-transactions.csv', csv, 'text/csv');
   };
 
-  const confirmResetDemo = () => setConfirmKind('reset');
-  const confirmClearAll = () => setConfirmKind('clear');
+  const openClearAll = () => setDeleteSheetOpen(true);
 
   return (
     <View>
@@ -236,49 +235,23 @@ export function VaultScreen({ onToast }: VaultScreenProps) {
         <View style={[styles.innerDivider, { backgroundColor: theme.separator }]} />
 
         <Pressable
-          onPress={confirmResetDemo}
-          style={({ pressed }) => [styles.row, { opacity: pressed ? 0.55 : 1 }]}
-        >
-          <View style={styles.rowMain}>
-            <Text style={[TYPE.subhead, { color: theme.label }]}>Reset Demo Data</Text>
-            <Text style={[TYPE.footnote, { color: theme.label2 }]}>Restore sample transactions</Text>
-          </View>
-          <RotateCcw size={17} color={theme.label2} strokeWidth={1.9} />
-        </Pressable>
-
-        <View style={[styles.innerDivider, { backgroundColor: theme.separator }]} />
-
-        <Pressable
-          onPress={confirmClearAll}
+          onPress={openClearAll}
           style={({ pressed }) => [styles.row, { opacity: pressed ? 0.55 : 1 }]}
         >
           <View style={styles.rowMain}>
             <Text style={[TYPE.subhead, { color: theme.dangerText }]}>Clear All Entries</Text>
-            <Text style={[TYPE.footnote, { color: theme.label2 }]}>Start fresh with an empty ledger</Text>
+            <Text style={[TYPE.footnote, { color: theme.label2 }]}>Erase all transactions, bills, and budgets</Text>
           </View>
           <Trash2 size={17} color={theme.dangerText} strokeWidth={1.9} />
         </Pressable>
       </View>
 
-      <ConfirmSheet
-        visible={confirmKind !== null}
-        title={confirmKind === 'clear' ? 'Clear All Entries' : 'Reset Demo Data'}
-        message={
-          confirmKind === 'clear'
-            ? 'Delete all logged transactions so you can begin with a clean ledger?'
-            : 'Replace your current entries with fresh sample transactions across recent months?'
-        }
-        confirmLabel={confirmKind === 'clear' ? 'Clear All' : 'Reset Data'}
-        destructive={confirmKind === 'clear'}
-        onClose={() => setConfirmKind(null)}
+      <DoubleConfirmDeleteSheet
+        visible={deleteSheetOpen}
+        onClose={() => setDeleteSheetOpen(false)}
         onConfirm={async () => {
-          if (confirmKind === 'clear') {
-            await clearAllTransactions();
-            onToast('Ledger cleared');
-          } else {
-            await resetDemoData();
-            onToast('Demo data restored');
-          }
+          await clearAllTransactions();
+          onToast('All entries cleared');
         }}
       />
     </View>

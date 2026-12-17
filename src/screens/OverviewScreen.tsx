@@ -147,9 +147,13 @@ export function OverviewScreen({ onNavigate, onSelectTransaction }: OverviewScre
       <View style={styles.heroSection}>
         <View style={styles.rowBetween}>
           <Text style={[TYPE.footnote, { color: theme.label2 }]}>
-            {remaining >= 0 ? 'Remaining this month' : 'Over monthly budget'}
+            {budget > 0
+              ? remaining >= 0
+                ? 'Remaining this month'
+                : 'Over monthly budget'
+              : 'Spent this month'}
           </Text>
-          <Text style={[TYPE.footnote, TABULAR, { color: pct > 100 ? theme.dangerText : theme.label2 }]}>
+          <Text style={[TYPE.footnote, TABULAR, { color: budget > 0 && pct > 100 ? theme.dangerText : theme.label2 }]}>
             {isCurrentMonth ? `${daysLeft} days left` : `${selectedMonth.daysInMonth} days`}
           </Text>
         </View>
@@ -159,26 +163,36 @@ export function OverviewScreen({ onNavigate, onSelectTransaction }: OverviewScre
           numberOfLines={1}
           adjustsFontSizeToFit
         >
-          {formatMoney(remaining, currency)}
+          {formatMoney(budget > 0 ? remaining : spent, currency)}
         </Text>
 
-        <View style={[styles.track, { backgroundColor: theme.barTrack }]}>
-          <View
-            style={[
-              styles.trackFill,
-              { backgroundColor: theme.barFill, width: `${Math.min(100, Math.max(0, pct))}%` },
-            ]}
-          />
-        </View>
+        {budget > 0 ? (
+          <>
+            <View style={[styles.track, { backgroundColor: theme.barTrack }]}>
+              <View
+                style={[
+                  styles.trackFill,
+                  { backgroundColor: theme.barFill, width: `${Math.min(100, Math.max(0, pct))}%` },
+                ]}
+              />
+            </View>
 
-        <View style={styles.barCaptionRow}>
-          <Text style={[TYPE.footnote, TABULAR, { color: theme.label2 }]}>
-            {pct}% of {formatMoney(budget, currency)}
-          </Text>
-          <Text style={[TYPE.footnote, TABULAR, { color: theme.label2 }]}>
-            {formatMoney(safePerDay, currency)} / day safe
-          </Text>
-        </View>
+            <View style={styles.barCaptionRow}>
+              <Text style={[TYPE.footnote, TABULAR, { color: theme.label2 }]}>
+                {pct}% of {formatMoney(budget, currency)}
+              </Text>
+              <Text style={[TYPE.footnote, TABULAR, { color: theme.label2 }]}>
+                {formatMoney(safePerDay, currency)} / day safe
+              </Text>
+            </View>
+          </>
+        ) : (
+          <Pressable onPress={() => onNavigate('plan')} hitSlop={8}>
+            <Text style={[TYPE.footnote, { color: theme.label2, fontWeight: '500' }]}>
+              No monthly budget set · Set in Plan →
+            </Text>
+          </Pressable>
+        )}
 
         {/* Option B: Spacious 2-Column Income | Spent Split */}
         <View style={[styles.twoColRow, { borderTopColor: theme.separator }]}>
@@ -365,9 +379,9 @@ export function OverviewScreen({ onNavigate, onSelectTransaction }: OverviewScre
           </Text>
         ) : (
           topCategories.map(([cat, total], idx) => {
-            const limit = snapshot.categoryLimits[cat] || Math.max(total, 5000);
-            const barPct = Math.min(100, Math.round((total / limit) * 100));
+            const limit = snapshot.categoryLimits[cat];
             const share = spent > 0 ? Math.round((total / spent) * 100) : 0;
+            const barPct = limit && limit > 0 ? Math.min(100, Math.round((total / limit) * 100)) : share;
             return (
               <View key={cat} style={[styles.catItem, idx > 0 && { marginTop: 14 }]}>
                 <View style={styles.catTop}>
