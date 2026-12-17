@@ -35,6 +35,11 @@
           "faceIDPermission": "Allow Kakei to use Face ID to unlock your private finance vault."
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "0fd1ac8e-2706-4931-a84a-58d4c8801018"
+      }
+    }
   }
 }
